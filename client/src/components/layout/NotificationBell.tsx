@@ -14,6 +14,7 @@ export const NotificationBell: React.FC = () => {
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-label="Open notifications"
+        aria-expanded={open}
         className="relative rounded-xl border border-slate-200 bg-white p-2 text-slate-600 transition hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
       >
         <Bell className="h-5 w-5" />

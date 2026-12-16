@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import toast from 'react-hot-toast';
 import { notificationService } from '../services/financeService';
 import { NotificationItem } from '../types';
 import { useAuth } from './AuthContext';
@@ -32,6 +33,11 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const pushToast = useCallback((title: string, type: ToastMessage['type'] = 'info') => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     setToasts((prev) => [...prev, { id, title, type }]);
+
+    if (type === 'success') toast.success(title);
+    else if (type === 'error') toast.error(title);
+    else toast(title);
+
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 4000);

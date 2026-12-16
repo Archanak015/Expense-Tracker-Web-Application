@@ -1,8 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { REFRESH_TOKEN_STORAGE_KEY, TOKEN_STORAGE_KEY } from '../constants';
+import { clearStoredTokens } from '../services/api';
 import { authService } from '../services/authService';
 import { User } from '../types';
 
-interface AuthContextValue {
+export interface AuthContextValue {
   user: User | null;
   token: string | null;
   isLoading: boolean;
@@ -14,17 +16,15 @@ interface AuthContextValue {
   setUser: React.Dispatch<React.SetStateAction<User | null>>;
 }
 
-const AuthContext = createContext<AuthContextValue | undefined>(undefined);
-
-const TOKEN_KEY = 'expense_tracker_token';
+export const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
-  const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
-  const [isLoading, setIsLoading] = useState<boolean>(Boolean(localStorage.getItem(TOKEN_KEY)));
+  const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_STORAGE_KEY));
+  const [isLoading, setIsLoading] = useState<boolean>(Boolean(localStorage.getItem(TOKEN_STORAGE_KEY)));
 
   const refreshUser = useCallback(async () => {
-    const stored = localStorage.getItem(TOKEN_KEY);
+    const stored = localStorage.getItem(TOKEN_STORAGE_KEY);
     if (!stored) {
       setUser(null);
       setIsLoading(false);
@@ -34,7 +34,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const me = await authService.getMe();
       setUser(me);
     } catch {
-      localStorage.removeItem(TOKEN_KEY);
+      clearStoredTokens();
       setToken(null);
       setUser(null);
     } finally {
@@ -46,17 +46,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     refreshUser();
   }, [refreshUser]);
 
+  useEffect(() => {
+    const handleAutoLogout = () => {
+      clearStoredTokens();
+      setToken(null);
+      setUser(null);
+    };
+    window.addEventListener('auth:logout', handleAutoLogout);
+    return () => window.removeEventListener('auth:logout', handleAutoLogout);
+  }, []);
+
+  const persistSession = (accessToken: string, refreshToken?: string) => {
+    localStorage.setItem(TOKEN_STORAGE_KEY, accessToken);
+    if (refreshToken) {
+      localStorage.setItem(REFRESH_TOKEN_STORAGE_KEY, refreshToken);
+    }
+    setToken(accessToken);
+  };
+
   const login = async (email: string, password: string) => {
     const data = await authService.login({ email, password });
-    localStorage.setItem(TOKEN_KEY, data.token);
-    setToken(data.token);
+    persistSession(data.token, data.refreshToken);
     setUser(data.user);
   };
 
   const register = async (name: string, email: string, password: string, currency?: string) => {
     const data = await authService.register({ name, email, password, currency });
-    localStorage.setItem(TOKEN_KEY, data.token);
-    setToken(data.token);
+    persistSession(data.token, data.refreshToken);
     setUser(data.user);
   };
 
@@ -66,7 +82,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch {
       // Clear local session even if request fails
     } finally {
-      localStorage.removeItem(TOKEN_KEY);
+      clearStoredTokens();
       setToken(null);
       setUser(null);
     }

@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from 'lucide-react';
+import { Toaster } from 'react-hot-toast';
 import { useNotifications } from '../../context/NotificationContext';
 
 const STYLE_MAP = {
@@ -19,30 +20,33 @@ const ICON_MAP = {
 export const ToastContainer: React.FC = () => {
   const { toasts, dismissToast } = useNotifications();
 
-  if (!toasts.length) return null;
-
   return (
-    <div className="fixed bottom-4 right-4 z-50 flex max-w-sm flex-col gap-2" aria-live="polite">
-      {toasts.map((toast) => {
-        const Icon = ICON_MAP[toast.type];
-        return (
-          <div
-            key={toast.id}
-            className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-sm font-medium shadow-lg ${STYLE_MAP[toast.type]}`}
-          >
-            <Icon className="h-4 w-4 shrink-0" />
-            <span className="flex-1">{toast.title}</span>
-            <button
-              type="button"
-              onClick={() => dismissToast(toast.id)}
-              aria-label="Dismiss notification"
-              className="rounded p-0.5 opacity-70 hover:opacity-100"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        );
-      })}
-    </div>
+    <>
+      <Toaster position="top-right" toastOptions={{ duration: 3500 }} />
+      {toasts.length > 0 && (
+        <div className="fixed bottom-4 right-4 z-50 flex max-w-sm flex-col gap-2" aria-live="polite">
+          {toasts.map((toast) => {
+            const Icon = ICON_MAP[toast.type];
+            return (
+              <div
+                key={toast.id}
+                className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-sm font-medium shadow-lg ${STYLE_MAP[toast.type]}`}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span className="flex-1">{toast.title}</span>
+                <button
+                  type="button"
+                  onClick={() => dismissToast(toast.id)}
+                  aria-label="Dismiss notification"
+                  className="rounded p-0.5 opacity-70 hover:opacity-100"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </>
   );
 };

@@ -44,6 +44,9 @@ export const userService = {
     });
     return data.data.user;
   },
+  async deleteAccount(): Promise<void> {
+    await apiClient.delete('/users/account');
+  },
 };
 
 export const incomeService = {
@@ -113,6 +116,10 @@ export const categoryService = {
     const { data } = await apiClient.post<{ success: boolean; data: Category }>('/categories', payload);
     return data.data;
   },
+  async update(id: string, payload: { name?: string; icon?: string; color?: string }): Promise<Category> {
+    const { data } = await apiClient.put<{ success: boolean; data: Category }>(`/categories/${id}`, payload);
+    return data.data;
+  },
   async remove(id: string): Promise<void> {
     await apiClient.delete(`/categories/${id}`);
   },
@@ -158,6 +165,21 @@ export const analyticsService = {
         incomeCategories: CategoryAnalyticsItem[];
       };
     }>('/analytics/category', { params: month ? { month } : {} });
+    return data.data;
+  },
+  async getIncomeVsExpense(months = 6): Promise<{
+    months: number;
+    totals: { totalIncome: number; totalExpenses: number; netSavings: number };
+    series: MonthlyAnalyticsPoint[];
+  }> {
+    const { data } = await apiClient.get<{
+      success: boolean;
+      data: {
+        months: number;
+        totals: { totalIncome: number; totalExpenses: number; netSavings: number };
+        series: MonthlyAnalyticsPoint[];
+      };
+    }>('/analytics/income-vs-expense', { params: { months } });
     return data.data;
   },
 };

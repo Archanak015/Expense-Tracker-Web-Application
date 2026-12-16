@@ -20,6 +20,14 @@ export const authService = {
     return data.data;
   },
 
+  async refreshToken(refreshToken: string): Promise<{ token: string; refreshToken: string }> {
+    const { data } = await apiClient.post<{
+      success: boolean;
+      data: { token: string; refreshToken: string };
+    }>('/auth/refresh-token', { refreshToken });
+    return data.data;
+  },
+
   async logout(): Promise<void> {
     await apiClient.post('/auth/logout');
   },
