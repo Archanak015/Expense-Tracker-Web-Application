@@ -2,6 +2,7 @@ const User = require('../models/User');
 const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
 const { deleteUserAccountCascade } = require('../services/databaseService');
+const { logSecurityEvent } = require('../services/securityAuditService');
 const { sendSuccess } = require('../helpers/responseHelper');
 const { clearAuthCookies, revokeAccessToken } = require('../services/tokenService');
 
@@ -51,7 +52,7 @@ exports.updateProfile = asyncHandler(async (req, res) => {
 exports.changePassword = asyncHandler(async (req, res) => {
   const { currentPassword, newPassword } = req.body;
 
-  const user = await User.findById(req.user._id).select('+password');
+  const user = await User.findById(req.user._id).select('+password +passwordHistory');
   if (!user) {
     throw new ApiError(404, 'User not found');
   }
@@ -61,8 +62,20 @@ exports.changePassword = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'Current password is incorrect');
   }
 
+  if (await user.isPasswordReused(newPassword)) {
+    throw new ApiError(400, 'New password cannot reuse your recent password history');
+  }
+
   user.password = newPassword;
   await user.save();
+
+  await logSecurityEvent({
+    user: user._id,
+    actorEmail: user.email,
+    event: 'PASSWORD_CHANGED',
+    severity: 'medium',
+    req,
+  });
 
   return sendSuccess(res, {
     message: 'Password changed successfully',

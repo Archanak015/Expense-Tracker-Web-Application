@@ -8,6 +8,7 @@ const { env } = require('./config/env');
 const { getDatabaseStats } = require('./config/db');
 const { requestLogger } = require('./middleware/loggerMiddleware');
 const { applySecurityMiddleware } = require('./middleware/securityMiddleware');
+const { csrfProtection } = require('./middleware/csrfMiddleware');
 const { metricsMiddleware, metricsEndpoint } = require('./middleware/metricsMiddleware');
 const { notFoundHandler } = require('./middleware/notFoundMiddleware');
 const { errorHandler } = require('./middleware/errorMiddleware');
@@ -21,6 +22,7 @@ const budgetRoutes = require('./routes/budgetRoutes');
 const categoryRoutes = require('./routes/categoryRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
 const analyticsRoutes = require('./routes/analyticsRoutes');
+const adminRoutes = require('./routes/adminRoutes');
 
 const app = express();
 
@@ -32,6 +34,7 @@ app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use(cookieParser());
 
 applySecurityMiddleware(app);
+app.use('/api', csrfProtection);
 app.use(metricsMiddleware);
 
 app.use('/uploads', express.static(path.resolve(__dirname, '../uploads')));
@@ -69,6 +72,7 @@ app.use('/api/budget', budgetRoutes);
 app.use('/api/categories', categoryRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/analytics', analyticsRoutes);
+app.use('/api/admin', adminRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

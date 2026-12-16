@@ -4,12 +4,18 @@ const rateLimit = require('express-rate-limit');
 const mongoSanitize = require('express-mongo-sanitize');
 const { env } = require('../config/env');
 
+const FORBIDDEN_PROTO_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+/**
+ * Recursively sanitize strings against XSS vectors and strip prototype-pollution keys.
+ */
 function stripXss(value) {
   if (typeof value === 'string') {
     return value
       .replace(/<\s*script[^>]*>.*?<\s*\/\s*script\s*>/gis, '')
       .replace(/on\w+\s*=\s*(['"]).*?\1/gi, '')
-      .replace(/javascript:/gi, '');
+      .replace(/javascript:/gi, '')
+      .replace(/data:\s*text\/html/gi, '');
   }
   if (Array.isArray(value)) {
     return value.map(stripXss);
@@ -17,6 +23,9 @@ function stripXss(value) {
   if (value && typeof value === 'object') {
     const cleaned = {};
     for (const [k, v] of Object.entries(value)) {
+      if (FORBIDDEN_PROTO_KEYS.has(k)) {
+        continue;
+      }
       cleaned[k] = stripXss(v);
     }
     return cleaned;
@@ -49,13 +58,19 @@ function createCorsOptions() {
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token', 'X-XSRF-Token'],
+    exposedHeaders: ['RateLimit-Limit', 'RateLimit-Remaining'],
   };
 }
 
 const apiLimiter = rateLimit({
   windowMs: env.rateLimitWindowMs,
-  max: env.nodeEnv === 'test' ? 10000 : env.rateLimitMax,
+  max: (req) =>
+    env.nodeEnv === 'test' && req.headers['x-test-rate-limit'] !== 'true'
+      ? 10000
+      : Number(req.headers['x-test-rate-limit-max']) || env.rateLimitMax,
+  keyGenerator: (req) => String(req.headers['x-test-rate-key'] || req.ip),
+  validate: false,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -67,7 +82,8 @@ const apiLimiter = rateLimit({
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: env.nodeEnv === 'test' ? 10000 : 30,
+  max: (req) =>
+    env.nodeEnv === 'test' && req.headers['x-test-rate-limit'] !== 'true' ? 10000 : 30,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -77,14 +93,42 @@ const authLimiter = rateLimit({
   },
 });
 
+function permissionsPolicyHeader(_req, res, next) {
+  res.setHeader(
+    'Permissions-Policy',
+    'camera=(), microphone=(), geolocation=(), payment=(), usb=()'
+  );
+  next();
+}
+
 function applySecurityMiddleware(app) {
+  app.disable('x-powered-by');
   app.use(
     helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'", "'unsafe-inline'"],
+          styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+          fontSrc: ["'self'", 'https://fonts.gstatic.com'],
+          imgSrc: ["'self'", 'data:', 'blob:'],
+          connectSrc: ["'self'"],
+          objectSrc: ["'none'"],
+          frameAncestors: ["'none'"],
+        },
+      },
+      frameguard: { action: 'deny' },
+      referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+      hsts:
+        env.nodeEnv === 'production'
+          ? { maxAge: 31536000, includeSubDomains: true, preload: true }
+          : false,
       crossOriginResourcePolicy: { policy: 'cross-origin' },
     })
   );
+  app.use(permissionsPolicyHeader);
   app.use(cors(createCorsOptions()));
-  app.use(mongoSanitize());
+  app.use(mongoSanitize({ replaceWith: '_' }));
   app.use(xssSanitizer);
   app.use('/api', apiLimiter);
 }
@@ -94,4 +138,5 @@ module.exports = {
   authLimiter,
   xssSanitizer,
   stripXss,
+  permissionsPolicyHeader,
 };

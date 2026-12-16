@@ -1,7 +1,7 @@
 const express = require('express');
 const userController = require('../controllers/userController');
 const { protect } = require('../middleware/authMiddleware');
-const { uploadAvatar } = require('../middleware/uploadMiddleware');
+const { uploadAvatar, verifyUploadedImage } = require('../middleware/uploadMiddleware');
 const validate = require('../middleware/validateMiddleware');
 const {
   updateProfileValidator,
@@ -16,7 +16,7 @@ router.get('/profile', userController.getProfile);
 router.put('/profile', updateProfileValidator, validate, userController.updateProfile);
 router.put('/change-password', changePasswordValidator, validate, userController.changePassword);
 router.put('/password', changePasswordValidator, validate, userController.changePassword);
-router.post('/avatar', uploadAvatar.single('avatar'), userController.uploadAvatar);
+router.post('/avatar', uploadAvatar.single('avatar'), verifyUploadedImage, userController.uploadAvatar);
 router.delete('/account', userController.deleteAccount);
 
 module.exports = router;

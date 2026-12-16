@@ -1,5 +1,12 @@
 const logger = require('../config/logger');
-const { env } = require('../config/env');
+
+function redactSensitiveText(input) {
+  if (!input || typeof input !== 'string') return 'An unexpected error occurred';
+  return input
+    .replace(/mongodb(\+srv)?:\/\/[^\s]+/gi, '[REDACTED_URI]')
+    .replace(/[A-Za-z]:\\[^\s]+/g, '[INTERNAL_PATH]')
+    .replace(/\/(home|usr|var|etc|app)\/[^\s]+/g, '[INTERNAL_PATH]');
+}
 
 const errorHandler = (err, req, res, _next) => {
   let statusCode = err.statusCode || 500;
@@ -31,14 +38,18 @@ const errorHandler = (err, req, res, _next) => {
       method: req.method,
       stack: err.stack,
     });
+    // Never leak internal DB messages, file paths, or stack traces to callers
+    message = 'Internal server error';
+    errors = [];
+  } else {
+    message = redactSensitiveText(message);
   }
 
   res.status(statusCode).json({
     success: false,
     message,
     errors,
-    ...(env.nodeEnv === 'development' && statusCode >= 500 ? { stack: err.stack } : {}),
   });
 };
 
-module.exports = { errorHandler };
+module.exports = { errorHandler, redactSensitiveText };
