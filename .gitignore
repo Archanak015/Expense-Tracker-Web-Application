@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+*/node_modules/
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+*/.env
+*/.env.local
+server/config/config.env
+backend/config/config.env
+kubernetes/secret.yaml
+
+# Build outputs
+dist/
+build/
+client/dist/
+client/build/
+*.tsbuildinfo
+
+# Logs & Coverage
+logs/
+*.log
+npm-debug.log*
+coverage/
+*/coverage/
+playwright-report/
+test-results/
+
+# Uploads
+server/uploads/*
+!server/uploads/.gitkeep
+
+# Archives & OS
+*.tar
+*.tar.gz
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
