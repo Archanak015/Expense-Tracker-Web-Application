@@ -206,7 +206,7 @@ describe('Backend Unit Tests', () => {
         month: '2026-05',
       });
       expect(monthFilter.user).toBe('user1');
-      expect(monthFilter.$or).toHaveLength(2);
+      expect(monthFilter.$or).toHaveLength(3);
       expect(monthFilter.category).toBe('Food & Dining');
       expect(monthFilter.date.$gte).toEqual(new Date('2026-05-01T00:00:00.000Z'));
       expect(monthFilter.date.$lt).toEqual(new Date('2026-06-01T00:00:00.000Z'));

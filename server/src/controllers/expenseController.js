@@ -1,13 +1,31 @@
 const Expense = require('../models/Expense');
-const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
-const { paginateModel } = require('../utils/queryBuilder');
 const { evaluateBudgetAlerts } = require('../services/budgetAlertService');
-const { authorizeOwnership } = require('../middleware/authMiddleware');
 const { sendSuccess } = require('../helpers/responseHelper');
+const {
+  findPaginatedRecords,
+  findOwnedRecordById,
+  createExpenseWithBudgetSync,
+  updateOwnedRecord,
+  deleteOwnedRecord,
+} = require('../services/databaseService');
+
+const CATEGORY_POPULATE = { path: 'categoryRef', select: 'name icon color type' };
+const UPDATABLE_EXPENSE_FIELDS = [
+  'title',
+  'description',
+  'amount',
+  'category',
+  'paymentMethod',
+  'date',
+  'notes',
+  'isRecurring',
+];
 
 exports.getExpenses = asyncHandler(async (req, res) => {
-  const result = await paginateModel(Expense, req.user._id, req.query);
+  const result = await findPaginatedRecords(Expense, req.user._id, req.query, {
+    populate: CATEGORY_POPULATE,
+  });
   return sendSuccess(res, {
     message: 'Expenses retrieved successfully',
     data: result.data,
@@ -22,11 +40,13 @@ exports.getExpenses = asyncHandler(async (req, res) => {
 });
 
 exports.getExpenseById = asyncHandler(async (req, res) => {
-  const expense = await Expense.findById(req.params.id);
-  if (!expense) {
-    throw new ApiError(404, 'Expense record not found');
-  }
-  authorizeOwnership(expense.user, req.user._id, 'expense record');
+  const expense = await findOwnedRecordById(
+    Expense,
+    req.params.id,
+    req.user._id,
+    'Expense record',
+    { populate: CATEGORY_POPULATE }
+  );
 
   return sendSuccess(res, {
     message: 'Expense record retrieved successfully',
@@ -35,11 +55,12 @@ exports.getExpenseById = asyncHandler(async (req, res) => {
 });
 
 exports.createExpense = asyncHandler(async (req, res) => {
-  const { title, amount, category, paymentMethod, date, notes, isRecurring } = req.body;
+  const { title, description, amount, category, paymentMethod, date, notes, isRecurring } =
+    req.body;
 
-  const expense = await Expense.create({
-    user: req.user._id,
+  const { expense, alerts } = await createExpenseWithBudgetSync(req.user._id, {
     title,
+    description: description || title,
     amount,
     category,
     paymentMethod: paymentMethod || 'Card',
@@ -47,8 +68,6 @@ exports.createExpense = asyncHandler(async (req, res) => {
     notes: notes || '',
     isRecurring: Boolean(isRecurring),
   });
-
-  const alerts = await evaluateBudgetAlerts(req.user._id, expense.date, expense.category);
 
   return sendSuccess(res, {
     statusCode: 201,
@@ -59,19 +78,15 @@ exports.createExpense = asyncHandler(async (req, res) => {
 });
 
 exports.updateExpense = asyncHandler(async (req, res) => {
-  const expense = await Expense.findById(req.params.id);
-  if (!expense) {
-    throw new ApiError(404, 'Expense record not found');
-  }
-  authorizeOwnership(expense.user, req.user._id, 'expense record');
-
-  const updatable = ['title', 'amount', 'category', 'paymentMethod', 'date', 'notes', 'isRecurring'];
-  for (const field of updatable) {
-    if (req.body[field] !== undefined) {
-      expense[field] = req.body[field];
-    }
-  }
-  await expense.save();
+  const expense = await updateOwnedRecord(
+    Expense,
+    req.params.id,
+    req.user._id,
+    req.body,
+    UPDATABLE_EXPENSE_FIELDS,
+    'Expense record',
+    { categoryType: 'expense' }
+  );
 
   const alerts = await evaluateBudgetAlerts(req.user._id, expense.date, expense.category);
 
@@ -83,13 +98,7 @@ exports.updateExpense = asyncHandler(async (req, res) => {
 });
 
 exports.deleteExpense = asyncHandler(async (req, res) => {
-  const expense = await Expense.findById(req.params.id);
-  if (!expense) {
-    throw new ApiError(404, 'Expense record not found');
-  }
-  authorizeOwnership(expense.user, req.user._id, 'expense record');
-
-  await expense.deleteOne();
+  await deleteOwnedRecord(Expense, req.params.id, req.user._id, 'Expense record');
   return sendSuccess(res, {
     message: 'Expense deleted successfully',
     data: {},

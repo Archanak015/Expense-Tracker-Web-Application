@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const User = require('../models/User');
 const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
-const { seedUserCategories } = require('../utils/seedCategories');
+const { registerUserWithDefaults } = require('../services/databaseService');
 const { sendSuccess } = require('../helpers/responseHelper');
 const {
   generateAccessToken,
@@ -15,21 +15,21 @@ const {
 const { env } = require('../config/env');
 
 exports.register = asyncHandler(async (req, res) => {
-  const { name, email, password, currency } = req.body;
+  const { name, firstName, lastName, email, password, currency } = req.body;
 
-  const existing = await User.findOne({ email });
+  const existing = await User.findByEmail(email);
   if (existing) {
     throw new ApiError(409, 'An account with this email already exists');
   }
 
-  const user = await User.create({
+  const { user } = await registerUserWithDefaults({
     name,
+    ...(firstName ? { firstName } : {}),
+    ...(lastName ? { lastName } : {}),
     email,
     password,
     ...(currency ? { currency } : {}),
   });
-
-  await seedUserCategories(user._id);
 
   const token = generateAccessToken(user._id);
   const refreshToken = generateRefreshToken(user._id);
@@ -52,11 +52,12 @@ exports.register = asyncHandler(async (req, res) => {
 exports.login = asyncHandler(async (req, res) => {
   const { email, password } = req.body;
 
-  const user = await User.findOne({ email }).select('+password +refreshTokenHash');
+  const user = await User.findByEmail(email, true);
   if (!user || !(await user.comparePassword(password))) {
     throw new ApiError(401, 'Invalid email or password');
   }
 
+  user.markLogin();
   const token = generateAccessToken(user._id);
   const refreshToken = generateRefreshToken(user._id);
   user.setRefreshToken(refreshToken);

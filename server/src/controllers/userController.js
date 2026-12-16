@@ -1,11 +1,7 @@
 const User = require('../models/User');
-const Income = require('../models/Income');
-const Expense = require('../models/Expense');
-const Budget = require('../models/Budget');
-const Category = require('../models/Category');
-const Notification = require('../models/Notification');
 const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
+const { deleteUserAccountCascade } = require('../services/databaseService');
 const { sendSuccess } = require('../helpers/responseHelper');
 const { clearAuthCookies, revokeAccessToken } = require('../services/tokenService');
 
@@ -96,21 +92,7 @@ exports.uploadAvatar = asyncHandler(async (req, res) => {
 });
 
 exports.deleteAccount = asyncHandler(async (req, res) => {
-  const userId = req.user._id;
-  const user = await User.findById(userId);
-  if (!user) {
-    throw new ApiError(404, 'User not found');
-  }
-
-  await Promise.all([
-    Income.deleteMany({ user: userId }),
-    Expense.deleteMany({ user: userId }),
-    Budget.deleteMany({ user: userId }),
-    Category.deleteMany({ user: userId }),
-    Notification.deleteMany({ user: userId }),
-  ]);
-
-  await user.deleteOne();
+  await deleteUserAccountCascade(req.user._id);
   if (req.token) {
     revokeAccessToken(req.token);
   }

@@ -380,6 +380,18 @@ describe('Expense Tracker REST API Integration Tests', () => {
       expect(iveRes.body.data.totals.totalIncome).toBe(5500);
       expect(iveRes.body.data.totals.totalExpenses).toBe(600);
 
+      const savingsRes = await request(app)
+        .get('/api/analytics/savings-trend?months=6')
+        .set('Authorization', `Bearer ${token}`);
+      expect(savingsRes.status).toBe(200);
+      expect(savingsRes.body.data).toHaveLength(6);
+
+      const budgetUsageRes = await request(app)
+        .get(`/api/analytics/budget-usage?month=${month}`)
+        .set('Authorization', `Bearer ${token}`);
+      expect(budgetUsageRes.status).toBe(200);
+      expect(budgetUsageRes.body.data.budgets.length).toBeGreaterThanOrEqual(1);
+
       // Notifications (PUT & PATCH)
       const notifRes = await request(app)
         .get('/api/notifications?unread=true')

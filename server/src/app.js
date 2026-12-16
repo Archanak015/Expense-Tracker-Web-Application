@@ -2,10 +2,10 @@ const express = require('express');
 const path = require('path');
 const cookieParser = require('cookie-parser');
 const compression = require('compression');
-const mongoose = require('mongoose');
 const swaggerUi = require('swagger-ui-express');
 
 const { env } = require('./config/env');
+const { getDatabaseStats } = require('./config/db');
 const { requestLogger } = require('./middleware/loggerMiddleware');
 const { applySecurityMiddleware } = require('./middleware/securityMiddleware');
 const { metricsMiddleware, metricsEndpoint } = require('./middleware/metricsMiddleware');
@@ -37,12 +37,7 @@ app.use(metricsMiddleware);
 app.use('/uploads', express.static(path.resolve(__dirname, '../uploads')));
 
 app.get('/api/health', (_req, res) => {
-  const dbStates = {
-    0: 'disconnected',
-    1: 'connected',
-    2: 'connecting',
-    3: 'disconnecting',
-  };
+  const dbStats = getDatabaseStats();
   res.json({
     success: true,
     message: 'Service is healthy',
@@ -50,7 +45,8 @@ app.get('/api/health', (_req, res) => {
       status: 'healthy',
       service: 'expense-tracker-api',
       environment: env.nodeEnv,
-      database: dbStates[mongoose.connection.readyState] || 'unknown',
+      database: dbStats.state,
+      databaseDetails: dbStats,
       uptimeSeconds: Math.floor(process.uptime()),
       timestamp: new Date().toISOString(),
     },

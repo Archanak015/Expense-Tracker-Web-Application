@@ -2,6 +2,7 @@ const Budget = require('../models/Budget');
 const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
 const { computeBudgetUsage } = require('../services/budgetAlertService');
+const { resolveCategoryReference } = require('../services/databaseService');
 const { authorizeOwnership } = require('../middleware/authMiddleware');
 const { sendSuccess } = require('../helpers/responseHelper');
 
@@ -48,11 +49,13 @@ exports.createBudget = asyncHandler(async (req, res) => {
     throw new ApiError(409, `A budget for ${category} in ${month} already exists`);
   }
 
+  const categoryRef = await resolveCategoryReference(req.user._id, category, 'expense');
   const budget = await Budget.create({
     user: req.user._id,
     name: name || `${category} Budget`,
     month,
     category,
+    categoryRef,
     limit,
     alertThreshold,
   });
@@ -78,6 +81,9 @@ exports.updateBudget = asyncHandler(async (req, res) => {
     if (req.body[field] !== undefined) {
       budget[field] = req.body[field];
     }
+  }
+  if (req.body.category !== undefined) {
+    budget.categoryRef = await resolveCategoryReference(req.user._id, budget.category, 'expense');
   }
   await budget.save();
 
