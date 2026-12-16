@@ -1,10 +1,22 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
-const { CURRENCIES } = require('../constants');
+const { CURRENCIES, USER_ROLES } = require('../constants');
 
 const userSchema = new mongoose.Schema(
   {
+    firstName: {
+      type: String,
+      trim: true,
+      maxlength: [40, 'First name cannot exceed 40 characters'],
+      default: '',
+    },
+    lastName: {
+      type: String,
+      trim: true,
+      maxlength: [40, 'Last name cannot exceed 40 characters'],
+      default: '',
+    },
     name: {
       type: String,
       required: [true, 'Name is required'],
@@ -31,6 +43,11 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    role: {
+      type: String,
+      enum: USER_ROLES,
+      default: 'user',
+    },
     phone: {
       type: String,
       trim: true,
@@ -54,6 +71,18 @@ const userSchema = new mongoose.Schema(
     notificationsEnabled: {
       type: Boolean,
       default: true,
+    },
+    isActive: {
+      type: Boolean,
+      default: true,
+    },
+    isEmailVerified: {
+      type: Boolean,
+      default: false,
+    },
+    lastLoginAt: {
+      type: Date,
+      default: null,
     },
     refreshTokenHash: {
       type: String,
@@ -85,14 +114,62 @@ const userSchema = new mongoose.Schema(
   }
 );
 
+userSchema.index({ isActive: 1, role: 1 });
+
+userSchema.virtual('fullName').get(function getFullName() {
+  if (this.firstName || this.lastName) {
+    return [this.firstName, this.lastName].filter(Boolean).join(' ').trim();
+  }
+  return this.name || '';
+});
+
 userSchema.virtual('initials').get(function getInitials() {
-  if (!this.name) return 'U';
-  return this.name
+  const source = this.fullName || this.name;
+  if (!source) return 'U';
+  return source
     .trim()
     .split(/\s+/)
     .slice(0, 2)
     .map((part) => part[0].toUpperCase())
     .join('');
+});
+
+// Relationship virtuals for User -> domain collections
+userSchema.virtual('incomes', {
+  ref: 'Income',
+  localField: '_id',
+  foreignField: 'user',
+});
+
+userSchema.virtual('expenses', {
+  ref: 'Expense',
+  localField: '_id',
+  foreignField: 'user',
+});
+
+userSchema.virtual('budgets', {
+  ref: 'Budget',
+  localField: '_id',
+  foreignField: 'user',
+});
+
+userSchema.virtual('notifications', {
+  ref: 'Notification',
+  localField: '_id',
+  foreignField: 'user',
+});
+
+userSchema.pre('validate', function syncNameParts(next) {
+  if (this.name && (!this.firstName || this.isModified('name'))) {
+    const parts = this.name.trim().split(/\s+/);
+    this.firstName = parts[0] || '';
+    if (!this.lastName || this.isModified('name')) {
+      this.lastName = parts.slice(1).join(' ');
+    }
+  } else if (!this.name && (this.firstName || this.lastName)) {
+    this.name = [this.firstName, this.lastName].filter(Boolean).join(' ').trim();
+  }
+  return next();
 });
 
 userSchema.pre('save', async function hashPassword(next) {
@@ -123,6 +200,23 @@ userSchema.methods.matchesRefreshToken = function matchesRefreshToken(rawRefresh
   if (!this.refreshTokenHash || !rawRefreshToken) return false;
   const incomingHash = crypto.createHash('sha256').update(rawRefreshToken).digest('hex');
   return this.refreshTokenHash === incomingHash;
+};
+
+userSchema.methods.markLogin = function markLogin() {
+  this.lastLoginAt = new Date();
+  return this;
+};
+
+userSchema.statics.findByEmail = function findByEmail(email, includeSecrets = false) {
+  const query = this.findOne({ email: String(email || '').toLowerCase().trim() });
+  if (includeSecrets) {
+    query.select('+password +refreshTokenHash');
+  }
+  return query;
+};
+
+userSchema.statics.findActiveById = function findActiveById(id) {
+  return this.findOne({ _id: id, isActive: true }).lean();
 };
 
 module.exports = mongoose.model('User', userSchema);

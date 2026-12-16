@@ -28,9 +28,10 @@ coverage/
 playwright-report/
 test-results/
 
-# Uploads
+# Uploads & Backups
 server/uploads/*
 !server/uploads/.gitkeep
+server/backups/
 
 # Archives & OS
 *.tar

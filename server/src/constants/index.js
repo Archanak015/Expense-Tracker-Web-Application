@@ -1,5 +1,7 @@
 const CURRENCIES = ['USD', 'EUR', 'GBP', 'INR', 'CAD', 'AUD', 'JPY'];
 
+const USER_ROLES = ['user', 'admin'];
+
 const PAYMENT_METHODS = ['Card', 'Cash', 'Bank Transfer', 'UPI', 'Wallet', 'Other'];
 
 const CATEGORY_TYPES = ['income', 'expense'];
@@ -45,6 +47,7 @@ const DEFAULT_CATEGORIES = [
 
 module.exports = {
   CURRENCIES,
+  USER_ROLES,
   PAYMENT_METHODS,
   CATEGORY_TYPES,
   NOTIFICATION_TYPES,

@@ -1,12 +1,13 @@
 const mongoose = require('mongoose');
 const { BUDGET_STATUS } = require('../constants');
+const { getMonthDateRange, toMonthKey } = require('../helpers/dateHelper');
 
 const budgetSchema = new mongoose.Schema(
   {
     user: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      required: true,
+      required: [true, 'User reference is required'],
       index: true,
     },
     name: {
@@ -25,10 +26,38 @@ const budgetSchema = new mongoose.Schema(
       trim: true,
       default: 'Overall',
     },
+    categoryRef: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Category',
+      default: null,
+      index: true,
+    },
     limit: {
       type: Number,
       required: [true, 'Budget limit is required'],
       min: [1, 'Budget limit must be at least 1'],
+      validate: {
+        validator: (v) => typeof v === 'number' && Number.isFinite(v) && v >= 1,
+        message: 'Budget limit must be a valid positive number',
+      },
+    },
+    remainingBudget: {
+      type: Number,
+      default: null,
+      min: 0,
+    },
+    usagePercentage: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    startDate: {
+      type: Date,
+      default: null,
+    },
+    endDate: {
+      type: Date,
+      default: null,
     },
     alertThreshold: {
       type: Number,
@@ -45,9 +74,36 @@ const budgetSchema = new mongoose.Schema(
 );
 
 budgetSchema.index({ user: 1, month: 1, category: 1 }, { unique: true });
+budgetSchema.index({ user: 1, startDate: 1, endDate: 1 });
+
+budgetSchema.pre('validate', function syncBudgetWindow(next) {
+  if (!this.month && this.startDate) {
+    this.month = toMonthKey(this.startDate);
+  }
+  if (this.month && /^\d{4}-(0[1-9]|1[0-2])$/.test(this.month)) {
+    const { start, end } = getMonthDateRange(this.month);
+    if (!this.startDate || (!this.isNew && this.isModified('month'))) {
+      this.startDate = start;
+    }
+    if (!this.endDate || (!this.isNew && this.isModified('month'))) {
+      this.endDate = new Date(end.getTime() - 1);
+    }
+  }
+  if (this.startDate && this.endDate && this.endDate < this.startDate) {
+    return next(new Error('Budget end date cannot be earlier than start date'));
+  }
+  if (this.remainingBudget === null && typeof this.limit === 'number') {
+    this.remainingBudget = this.limit;
+  }
+  return next();
+});
 
 budgetSchema.virtual('isOverall').get(function isOverall() {
   return this.category === 'Overall';
+});
+
+budgetSchema.virtual('monthlyLimit').get(function getMonthlyLimit() {
+  return this.limit;
 });
 
 budgetSchema.methods.calculateUsage = function calculateUsage(spentAmount = 0) {
@@ -63,10 +119,18 @@ budgetSchema.methods.calculateUsage = function calculateUsage(spentAmount = 0) {
     ...this.toObject(),
     spent,
     remaining,
+    remainingBudget: remaining,
+    usagePercentage: percentUsed,
     overAmount: spent > this.limit ? Number((spent - this.limit).toFixed(2)) : 0,
     percentUsed,
     status,
   };
+};
+
+budgetSchema.statics.findByUserAndMonth = function findByUserAndMonth(userId, month) {
+  const query = { user: userId };
+  if (month) query.month = month;
+  return this.find(query).sort({ month: -1, category: 1 });
 };
 
 module.exports = mongoose.model('Budget', budgetSchema);

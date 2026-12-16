@@ -1,13 +1,18 @@
 const mongoose = require('mongoose');
 const { PAYMENT_METHODS } = require('../constants');
-const { toMonthKey } = require('../helpers/dateHelper');
+const {
+  positiveAmountField,
+  validDateField,
+  categoryRefField,
+  attachTransactionBehaviors,
+} = require('./sharedFields');
 
 const expenseSchema = new mongoose.Schema(
   {
     user: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      required: true,
+      required: [true, 'User reference is required'],
       index: true,
     },
     title: {
@@ -16,27 +21,26 @@ const expenseSchema = new mongoose.Schema(
       trim: true,
       maxlength: [120, 'Title cannot exceed 120 characters'],
     },
-    amount: {
-      type: Number,
-      required: [true, 'Amount is required'],
-      min: [0.01, 'Expense amount must be greater than 0'],
+    description: {
+      type: String,
+      trim: true,
+      default: '',
+      maxlength: [300, 'Description cannot exceed 300 characters'],
     },
+    amount: positiveAmountField('Expense amount'),
     category: {
       type: String,
       required: [true, 'Category is required'],
       trim: true,
       default: 'Others',
     },
+    categoryRef: categoryRefField(),
     paymentMethod: {
       type: String,
       enum: PAYMENT_METHODS,
       default: 'Card',
     },
-    date: {
-      type: Date,
-      required: true,
-      default: Date.now,
-    },
+    date: validDateField(),
     notes: {
       type: String,
       trim: true,
@@ -55,19 +59,17 @@ const expenseSchema = new mongoose.Schema(
   }
 );
 
-expenseSchema.index({ user: 1, date: -1 });
-expenseSchema.index({ user: 1, category: 1 });
-
-expenseSchema.virtual('monthKey').get(function getMonthKey() {
-  return this.date ? toMonthKey(this.date) : null;
-});
+attachTransactionBehaviors(expenseSchema);
+expenseSchema.index({ user: 1, paymentMethod: 1, date: -1 });
 
 expenseSchema.methods.toSummary = function toSummary() {
   return {
     id: this._id,
     title: this.title,
+    description: this.description,
     amount: this.amount,
     category: this.category,
+    categoryRef: this.categoryRef,
     paymentMethod: this.paymentMethod,
     date: this.date,
     monthKey: this.monthKey,
