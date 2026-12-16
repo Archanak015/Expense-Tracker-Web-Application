@@ -4,7 +4,7 @@ const Expense = require('../models/Expense');
 const Notification = require('../models/Notification');
 const { getMonthDateRange } = require('../helpers/dateHelper');
 
-async function computeBudgetUsage(userId, budgets) {
+async function computeBudgetUsage(userId, budgets, session = null) {
   if (!budgets.length) return [];
 
   const objectUserId = new mongoose.Types.ObjectId(userId);
@@ -13,7 +13,7 @@ async function computeBudgetUsage(userId, budgets) {
   const spendingByMonthCategory = {};
   for (const monthStr of months) {
     const { start, end } = getMonthDateRange(monthStr);
-    const agg = await Expense.aggregate([
+    const aggQuery = Expense.aggregate([
       {
         $match: {
           user: objectUserId,
@@ -27,6 +27,8 @@ async function computeBudgetUsage(userId, budgets) {
         },
       },
     ]);
+    if (session) aggQuery.session(session);
+    const agg = await aggQuery;
 
     const catMap = {};
     let overallTotal = 0;
@@ -47,31 +49,48 @@ async function computeBudgetUsage(userId, budgets) {
   });
 }
 
-async function evaluateBudgetAlerts(userId, expenseDate, category) {
+async function evaluateBudgetAlerts(userId, expenseDate, category, session = null) {
   const d = new Date(expenseDate);
   const month = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 
-  const matchingBudgets = await Budget.find({
+  const budgetQuery = Budget.find({
     user: userId,
     month,
     category: { $in: ['Overall', category] },
   });
+  if (session) budgetQuery.session(session);
+  const matchingBudgets = await budgetQuery;
 
   if (!matchingBudgets.length) return [];
 
-  const enriched = await computeBudgetUsage(userId, matchingBudgets);
+  const enriched = await computeBudgetUsage(userId, matchingBudgets, session);
   const createdAlerts = [];
 
-  for (const b of enriched) {
+  for (let i = 0; i < enriched.length; i += 1) {
+    const b = enriched[i];
+    const doc = matchingBudgets[i];
+
+    // Keep persisted budget usage snapshot synchronized
+    if (
+      doc &&
+      (doc.remainingBudget !== b.remainingBudget || doc.usagePercentage !== b.usagePercentage)
+    ) {
+      doc.remainingBudget = b.remainingBudget;
+      doc.usagePercentage = b.usagePercentage;
+      await doc.save(session ? { session } : undefined);
+    }
+
     if (b.status === 'ok') continue;
     const alertType = b.status === 'exceeded' ? 'budget_exceeded' : 'budget_warning';
-    const existing = await Notification.findOne({
+    const existingQuery = Notification.findOne({
       user: userId,
       type: alertType,
       isRead: false,
       'metadata.budgetId': b._id.toString(),
       'metadata.month': month,
     });
+    if (session) existingQuery.session(session);
+    const existing = await existingQuery;
 
     if (existing) continue;
 
@@ -84,18 +103,23 @@ async function evaluateBudgetAlerts(userId, expenseDate, category) {
         ? `You have spent $${b.spent.toFixed(2)} of your $${b.limit.toFixed(2)} ${b.category} budget for ${month}.`
         : `You have reached ${b.percentUsed}% ($${b.spent.toFixed(2)} / $${b.limit.toFixed(2)}) of your ${b.category} budget for ${month}.`;
 
-    const notification = await Notification.create({
-      user: userId,
-      title,
-      message,
-      type: alertType,
-      metadata: {
-        budgetId: b._id.toString(),
-        month,
-        category: b.category,
-        percentUsed: b.percentUsed,
-      },
-    });
+    const [notification] = await Notification.create(
+      [
+        {
+          user: userId,
+          title,
+          message,
+          type: alertType,
+          metadata: {
+            budgetId: b._id.toString(),
+            month,
+            category: b.category,
+            percentUsed: b.percentUsed,
+          },
+        },
+      ],
+      session ? { session } : undefined
+    );
     createdAlerts.push(notification);
   }
 
@@ -103,7 +127,6 @@ async function evaluateBudgetAlerts(userId, expenseDate, category) {
 }
 
 module.exports = {
-  getMonthDateRange,
   computeBudgetUsage,
   evaluateBudgetAlerts,
 };

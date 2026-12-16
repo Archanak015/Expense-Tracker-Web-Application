@@ -1,19 +1,26 @@
 const { getMonthDateRange } = require('../helpers/dateHelper');
 
-function buildTransactionFilter(userId, queryParams) {
-  const { search, category, month, startDate, endDate } = queryParams;
+function buildTransactionFilter(userId, queryParams = {}) {
+  const { search, category, month, startDate, endDate, minAmount, maxAmount } = queryParams;
   const filter = { user: userId };
 
   if (search && search.trim()) {
     const escaped = search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     filter.$or = [
       { title: { $regex: escaped, $options: 'i' } },
+      { description: { $regex: escaped, $options: 'i' } },
       { notes: { $regex: escaped, $options: 'i' } },
     ];
   }
 
   if (category && category !== 'All') {
     filter.category = category;
+  }
+
+  if (minAmount !== undefined || maxAmount !== undefined) {
+    filter.amount = {};
+    if (minAmount !== undefined && minAmount !== '') filter.amount.$gte = Number(minAmount);
+    if (maxAmount !== undefined && maxAmount !== '') filter.amount.$lte = Number(maxAmount);
   }
 
   if (month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
@@ -46,7 +53,7 @@ function buildSortOption(sort) {
   }
 }
 
-async function paginateModel(Model, userId, queryParams) {
+async function paginateModel(Model, userId, queryParams = {}, options = {}) {
   const page = Math.max(1, Number(queryParams.page) || 1);
   const limit = Math.min(100, Math.max(1, Number(queryParams.limit) || 10));
   const skip = (page - 1) * limit;
@@ -54,8 +61,17 @@ async function paginateModel(Model, userId, queryParams) {
   const filter = buildTransactionFilter(userId, queryParams);
   const sortOption = buildSortOption(queryParams.sort);
 
+  let findQuery = Model.find(filter).sort(sortOption).skip(skip).limit(limit);
+  if (options.select || queryParams.fields) {
+    findQuery = findQuery.select(options.select || String(queryParams.fields).split(',').join(' '));
+  }
+  if (options.populate) {
+    findQuery = findQuery.populate(options.populate);
+  }
+  findQuery = findQuery.lean();
+
   const [items, total, sumAgg] = await Promise.all([
-    Model.find(filter).sort(sortOption).skip(skip).limit(limit).lean(),
+    findQuery,
     Model.countDocuments(filter),
     Model.aggregate([
       { $match: filter },

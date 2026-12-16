@@ -6,30 +6,42 @@ const Notification = require('../models/Notification');
 const { computeBudgetUsage } = require('./budgetAlertService');
 const { buildMonthKeys, getMonthDateRange } = require('../helpers/dateHelper');
 
+function buildMonthlyTotalsPipeline(objectUserId, startDate) {
+  return [
+    { $match: { user: objectUserId, date: { $gte: startDate } } },
+    {
+      $group: {
+        _id: { $dateToString: { format: '%Y-%m', date: '$date', timezone: 'UTC' } },
+        total: { $sum: '$amount' },
+        count: { $sum: 1 },
+      },
+    },
+    { $sort: { _id: 1 } },
+  ];
+}
+
+function buildCategoryBreakdownPipeline(match) {
+  return [
+    { $match: match },
+    {
+      $group: {
+        _id: '$category',
+        total: { $sum: '$amount' },
+        count: { $sum: 1 },
+      },
+    },
+    { $sort: { total: -1 } },
+  ];
+}
+
 async function getMonthlyAnalytics(userId, monthsCount = 6) {
   const objectUserId = new mongoose.Types.ObjectId(userId);
   const monthKeys = buildMonthKeys(monthsCount);
   const firstMonthStart = getMonthDateRange(monthKeys[0]).start;
 
   const [incomeAgg, expenseAgg] = await Promise.all([
-    Income.aggregate([
-      { $match: { user: objectUserId, date: { $gte: firstMonthStart } } },
-      {
-        $group: {
-          _id: { $dateToString: { format: '%Y-%m', date: '$date', timezone: 'UTC' } },
-          total: { $sum: '$amount' },
-        },
-      },
-    ]),
-    Expense.aggregate([
-      { $match: { user: objectUserId, date: { $gte: firstMonthStart } } },
-      {
-        $group: {
-          _id: { $dateToString: { format: '%Y-%m', date: '$date', timezone: 'UTC' } },
-          total: { $sum: '$amount' },
-        },
-      },
-    ]),
+    Income.aggregate(buildMonthlyTotalsPipeline(objectUserId, firstMonthStart)),
+    Expense.aggregate(buildMonthlyTotalsPipeline(objectUserId, firstMonthStart)),
   ]);
 
   const incomeMap = Object.fromEntries(incomeAgg.map((i) => [i._id, i.total]));
@@ -52,28 +64,8 @@ async function getCategoryAnalytics(userId, month) {
   }
 
   const [expenseCategories, incomeCategories] = await Promise.all([
-    Expense.aggregate([
-      { $match: match },
-      {
-        $group: {
-          _id: '$category',
-          total: { $sum: '$amount' },
-          count: { $sum: 1 },
-        },
-      },
-      { $sort: { total: -1 } },
-    ]),
-    Income.aggregate([
-      { $match: match },
-      {
-        $group: {
-          _id: '$category',
-          total: { $sum: '$amount' },
-          count: { $sum: 1 },
-        },
-      },
-      { $sort: { total: -1 } },
-    ]),
+    Expense.aggregate(buildCategoryBreakdownPipeline(match)),
+    Income.aggregate(buildCategoryBreakdownPipeline(match)),
   ]);
 
   const totalExpense = expenseCategories.reduce((sum, item) => sum + item.total, 0);
@@ -113,6 +105,45 @@ async function getIncomeVsExpenseAnalytics(userId, monthsCount = 6) {
   };
 }
 
+/**
+ * Compute monthly net savings, savings rate percentage, and cumulative savings trend.
+ */
+async function getSavingsTrendAnalytics(userId, monthsCount = 6) {
+  const series = await getMonthlyAnalytics(userId, monthsCount);
+  let cumulative = 0;
+
+  return series.map((point) => {
+    cumulative = Number((cumulative + point.savings).toFixed(2));
+    const savingsRate =
+      point.income > 0 ? Number(((point.savings / point.income) * 100).toFixed(1)) : 0;
+    return {
+      ...point,
+      savingsRate,
+      cumulativeSavings: cumulative,
+    };
+  });
+}
+
+/**
+ * Aggregate budget usage breakdown for a user and optional month.
+ */
+async function getBudgetUsageAnalytics(userId, month) {
+  const budgets = await Budget.findByUserAndMonth(userId, month);
+  const enriched = await computeBudgetUsage(userId, budgets);
+
+  const summary = enriched.reduce(
+    (acc, item) => ({
+      totalLimit: Number((acc.totalLimit + item.limit).toFixed(2)),
+      totalSpent: Number((acc.totalSpent + item.spent).toFixed(2)),
+      totalRemaining: Number((acc.totalRemaining + item.remaining).toFixed(2)),
+      alertsCount: acc.alertsCount + (item.status === 'ok' ? 0 : 1),
+    }),
+    { totalLimit: 0, totalSpent: 0, totalRemaining: 0, alertsCount: 0 }
+  );
+
+  return { summary, budgets: enriched };
+}
+
 async function getDashboardSummary(userId, month) {
   const objectUserId = new mongoose.Types.ObjectId(userId);
   const now = new Date();
@@ -148,10 +179,20 @@ async function getDashboardSummary(userId, month) {
       { $match: { user: objectUserId, date: { $gte: start, $lt: end } } },
       { $group: { _id: null, total: { $sum: '$amount' } } },
     ]),
-    Expense.find({ user: userId }).sort({ date: -1 }).limit(5).lean(),
-    Income.find({ user: userId }).sort({ date: -1 }).limit(5).lean(),
+    Expense.find({ user: userId })
+      .select('title description amount category categoryRef paymentMethod date')
+      .populate('categoryRef', 'name icon color')
+      .sort({ date: -1 })
+      .limit(5)
+      .lean(),
+    Income.find({ user: userId })
+      .select('title description amount category categoryRef source date')
+      .populate('categoryRef', 'name icon color')
+      .sort({ date: -1 })
+      .limit(5)
+      .lean(),
     Budget.find({ user: userId, month: activeMonth }),
-    Notification.countDocuments({ user: userId, isRead: false }),
+    Notification.countUnread(userId),
     getMonthlyAnalytics(userId, 6),
     getCategoryAnalytics(userId, activeMonth),
   ]);
@@ -195,8 +236,12 @@ async function getDashboardSummary(userId, month) {
 }
 
 module.exports = {
+  buildMonthlyTotalsPipeline,
+  buildCategoryBreakdownPipeline,
   getMonthlyAnalytics,
   getCategoryAnalytics,
   getIncomeVsExpenseAnalytics,
+  getSavingsTrendAnalytics,
+  getBudgetUsageAnalytics,
   getDashboardSummary,
 };
