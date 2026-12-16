@@ -15,6 +15,7 @@ import { Select } from '../components/ui/Select';
 import { StatCard } from '../components/ui/StatCard';
 import { DataTable } from '../components/tables/DataTable';
 import { ErrorBoundary } from '../components/common/ErrorBoundary';
+import { ProtectedRoute } from '../components/common/ProtectedRoute';
 import { ToastContainer } from '../components/common/ToastContainer';
 import { NotificationBell } from '../components/layout/NotificationBell';
 import {
@@ -254,5 +255,39 @@ describe('UI, Table, Chart, ErrorBoundary & Notification Components', () => {
     await waitFor(() => {
       expect(screen.getByText(/sign in to your account/i)).toBeInTheDocument();
     });
+  });
+
+  it('redirects non-privileged roles on RBAC-restricted ProtectedRoute', async () => {
+    localStorage.setItem(TOKEN_STORAGE_KEY, 'jwt');
+    vi.mocked(authService.getMe).mockResolvedValue({
+      _id: 'u1',
+      name: 'Alex',
+      email: 'alex@company.com',
+      role: 'user',
+      currency: 'USD',
+      monthlySavingsGoal: 0,
+      notificationsEnabled: true,
+    });
+
+    const { Route, Routes } = await import('react-router-dom');
+    render(
+      <MemoryRouter initialEntries={['/admin']}>
+        <AuthProvider>
+          <Routes>
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <div>Admin Console</div>
+                </ProtectedRoute>
+              }
+            />
+            <Route path="/unauthorized" element={<div>403 Denied</div>} />
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(screen.getByText('403 Denied')).toBeInTheDocument());
   });
 });

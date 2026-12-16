@@ -4,6 +4,8 @@ export interface User {
   _id: string;
   name: string;
   email: string;
+  role?: 'user' | 'manager' | 'admin';
+  isEmailVerified?: boolean;
   avatar?: string;
   phone?: string;
   occupation?: string;

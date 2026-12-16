@@ -1,7 +1,7 @@
 import axios, { AxiosError, AxiosHeaders } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { REFRESH_TOKEN_STORAGE_KEY, TOKEN_STORAGE_KEY } from '../constants';
-import { apiClient, getApiErrorMessage } from '../services/api';
+import { apiClient, getApiErrorMessage, readCsrfCookie } from '../services/api';
 import { authService } from '../services/authService';
 import {
   analyticsService,
@@ -40,13 +40,20 @@ describe('API & Service Layer Unit Tests', () => {
 
   it('runs request and response interceptors including auto-logout when no refresh token exists', async () => {
     localStorage.setItem(TOKEN_STORAGE_KEY, 'tok-abc');
+    document.cookie = 'XSRF-TOKEN=csrf-xyz; path=/';
+    expect(readCsrfCookie()).toBe('csrf-xyz');
     const reqHandler = (
       apiClient.interceptors.request as unknown as {
-        handlers: { fulfilled: (c: { headers: Record<string, string> }) => { headers: Record<string, string> } }[];
+        handlers: {
+          fulfilled: (c: { method?: string; headers: Record<string, string> }) => {
+            headers: Record<string, string>;
+          };
+        }[];
       }
     ).handlers[0].fulfilled;
-    const cfg = reqHandler({ headers: {} });
+    const cfg = reqHandler({ method: 'post', headers: {} });
     expect(cfg.headers.Authorization).toBe('Bearer tok-abc');
+    expect(cfg.headers['X-CSRF-Token']).toBe('csrf-xyz');
 
     const resHandlers = (
       apiClient.interceptors.response as unknown as {

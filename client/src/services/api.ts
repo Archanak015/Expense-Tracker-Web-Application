@@ -32,12 +32,28 @@ function flushQueue(error: unknown, token: string | null = null) {
 export function clearStoredTokens() {
   localStorage.removeItem(TOKEN_STORAGE_KEY);
   localStorage.removeItem(REFRESH_TOKEN_STORAGE_KEY);
+  sessionStorage.clear();
+}
+
+export function readCsrfCookie(): string | null {
+  if (typeof document === 'undefined' || !document.cookie) return null;
+  const match = document.cookie
+    .split('; ')
+    .find((entry) => entry.startsWith('XSRF-TOKEN='));
+  return match ? decodeURIComponent(match.split('=')[1]) : null;
 }
 
 apiClient.interceptors.request.use((config) => {
   const token = localStorage.getItem(TOKEN_STORAGE_KEY);
   if (token && config.headers) {
     config.headers.Authorization = `Bearer ${token}`;
+  }
+  const method = (config.method || 'get').toUpperCase();
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && config.headers) {
+    const csrfToken = readCsrfCookie();
+    if (csrfToken) {
+      config.headers['X-CSRF-Token'] = csrfToken;
+    }
   }
   return config;
 });
