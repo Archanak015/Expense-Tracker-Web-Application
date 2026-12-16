@@ -1,0 +1,11 @@
+node_modules
+npm-debug.log
+coverage
+dist
+.env
+.env.*
+uploads/*
+!uploads/.gitkeep
+.git
+playwright-report
+test-results

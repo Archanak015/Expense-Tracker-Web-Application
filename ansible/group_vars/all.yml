@@ -1,0 +1,9 @@
+app_name: expense-tracker
+app_dir: /opt/expense-tracker
+repo_url: https://github.com/your-org/expense-tracker.git
+repo_branch: main
+node_env: production
+server_port: 5000
+client_url: https://expensetracker.example.com
+docker_users:
+  - ubuntu

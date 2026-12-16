@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: expense-client
+  namespace: expense-tracker
+  labels:
+    app: expense-client
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: expense-client
+  template:
+    metadata:
+      labels:
+        app: expense-client
+    spec:
+      containers:
+        - name: client
+          image: ghcr.io/your-org/expense-tracker-client:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 80
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: client-service
+  namespace: expense-tracker
+  labels:
+    app: expense-client
+spec:
+  selector:
+    app: expense-client
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
+  type: ClusterIP

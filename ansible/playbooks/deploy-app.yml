@@ -1,0 +1,49 @@
+---
+- name: Deploy Expense Tracker Stack via Docker Compose
+  hosts: app_servers
+  become: true
+  vars_files:
+    - ../group_vars/all.yml
+  tasks:
+    - name: Ensure application directory exists
+      ansible.builtin.file:
+        path: "{{ app_dir }}"
+        state: directory
+        owner: "{{ ansible_user }}"
+        mode: "0755"
+
+    - name: Clone or update application repository
+      ansible.builtin.git:
+        repo: "{{ repo_url }}"
+        dest: "{{ app_dir }}"
+        version: "{{ repo_branch }}"
+        force: false
+
+    - name: Render production environment file
+      ansible.builtin.template:
+        src: ../templates/env.j2
+        dest: "{{ app_dir }}/.env"
+        mode: "0600"
+      notify: Restart Expense Tracker Stack
+
+    - name: Pull and start containers idempotently
+      ansible.builtin.command:
+        cmd: docker compose up -d --build --remove-orphans
+        chdir: "{{ app_dir }}"
+      register: compose_result
+      changed_when: "'Started' in compose_result.stderr or 'Built' in compose_result.stderr"
+
+    - name: Wait for backend health check endpoint
+      ansible.builtin.uri:
+        url: "http://localhost:{{ server_port }}/api/health"
+        status_code: 200
+      register: health_check
+      retries: 10
+      delay: 5
+      until: health_check.status == 200
+
+  handlers:
+    - name: Restart Expense Tracker Stack
+      ansible.builtin.command:
+        cmd: docker compose up -d --force-recreate
+        chdir: "{{ app_dir }}"
