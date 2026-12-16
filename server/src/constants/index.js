@@ -1,6 +1,34 @@
 const CURRENCIES = ['USD', 'EUR', 'GBP', 'INR', 'CAD', 'AUD', 'JPY'];
 
-const USER_ROLES = ['user', 'admin'];
+const USER_ROLES = ['user', 'manager', 'admin'];
+
+const ROLE_PERMISSIONS = {
+  user: ['read', 'create', 'update', 'delete'],
+  manager: ['read', 'create', 'update', 'delete', 'admin:users', 'audit:read'],
+  admin: ['read', 'create', 'update', 'delete', 'admin:users', 'admin:roles', 'audit:read'],
+};
+
+const PASSWORD_HISTORY_LIMIT = 5;
+
+const SECURITY_EVENTS = [
+  'AUTH_LOGIN_SUCCESS',
+  'AUTH_FAILED_LOGIN',
+  'AUTH_LOGOUT',
+  'AUTH_LOGOUT_ALL',
+  'ACCOUNT_LOCKED',
+  'ACCOUNT_SUSPENDED',
+  'EMAIL_VERIFIED',
+  'PASSWORD_CHANGED',
+  'PASSWORD_RESET',
+  'TOKEN_REFRESHED',
+  'TOKEN_REUSE_DETECTED',
+  'SESSION_REVOKED',
+  'ADMIN_ACTION',
+  'PERMISSION_DENIED',
+  'CSRF_VALIDATION_FAILED',
+  'UPLOAD_REJECTED',
+  'SECURITY_ALERT',
+];
 
 const PAYMENT_METHODS = ['Card', 'Cash', 'Bank Transfer', 'UPI', 'Wallet', 'Other'];
 
@@ -22,6 +50,7 @@ const HTTP_STATUS = {
   FORBIDDEN: 403,
   NOT_FOUND: 404,
   CONFLICT: 409,
+  LOCKED: 423,
   TOO_MANY_REQUESTS: 429,
   INTERNAL_SERVER_ERROR: 500,
 };
@@ -48,6 +77,9 @@ const DEFAULT_CATEGORIES = [
 module.exports = {
   CURRENCIES,
   USER_ROLES,
+  ROLE_PERMISSIONS,
+  PASSWORD_HISTORY_LIMIT,
+  SECURITY_EVENTS,
   PAYMENT_METHODS,
   CATEGORY_TYPES,
   NOTIFICATION_TYPES,

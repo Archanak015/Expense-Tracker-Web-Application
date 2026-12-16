@@ -1,5 +1,6 @@
 const { body } = require('express-validator');
 const { CURRENCIES } = require('../constants');
+const { strongPasswordRule } = require('./authValidator');
 
 const updateProfileValidator = [
   body('name')
@@ -22,11 +23,7 @@ const updateProfileValidator = [
 
 const changePasswordValidator = [
   body('currentPassword').notEmpty().withMessage('Current password is required'),
-  body('newPassword')
-    .notEmpty()
-    .withMessage('New password is required')
-    .isLength({ min: 8 })
-    .withMessage('New password must be at least 8 characters'),
+  strongPasswordRule('newPassword', 'New password'),
 ];
 
 module.exports = {

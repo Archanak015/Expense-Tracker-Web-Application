@@ -2,6 +2,7 @@ const User = require('../models/User');
 const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
 const { verifyAccessToken } = require('../services/tokenService');
+const { logSecurityEvent } = require('../services/securityAuditService');
 
 const protect = asyncHandler(async (req, _res, next) => {
   let token = null;
@@ -28,8 +29,21 @@ const protect = asyncHandler(async (req, _res, next) => {
     throw new ApiError(401, 'Not authorized. User account not found.');
   }
 
+  if (!user.isActive || user.isSuspended) {
+    await logSecurityEvent({
+      user: user._id,
+      actorEmail: user.email,
+      event: 'ACCOUNT_SUSPENDED',
+      severity: 'high',
+      req,
+      details: { reason: user.suspendedReason || 'Account deactivated or suspended' },
+    });
+    throw new ApiError(403, 'Account is suspended or deactivated. Contact support.');
+  }
+
   req.user = user;
   req.token = token;
+  req.authSessionId = decoded.sid || null;
   next();
 });
 

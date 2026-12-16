@@ -1,6 +1,20 @@
 const { body } = require('express-validator');
 const { CURRENCIES } = require('../constants');
 
+const STRONG_PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,128}$/;
+
+function strongPasswordRule(field = 'password', label = 'Password') {
+  return body(field)
+    .notEmpty()
+    .withMessage(`${label} is required`)
+    .isLength({ min: 8, max: 128 })
+    .withMessage(`${label} must be between 8 and 128 characters`)
+    .matches(STRONG_PASSWORD_REGEX)
+    .withMessage(
+      `${label} must include uppercase, lowercase, number, and special character`
+    );
+}
+
 const registerValidator = [
   body('name')
     .trim()
@@ -15,11 +29,7 @@ const registerValidator = [
     .isEmail()
     .withMessage('Please provide a valid email address')
     .normalizeEmail(),
-  body('password')
-    .notEmpty()
-    .withMessage('Password is required')
-    .isLength({ min: 8 })
-    .withMessage('Password must be at least 8 characters'),
+  strongPasswordRule('password', 'Password'),
   body('currency').optional().isIn(CURRENCIES).withMessage('Unsupported currency'),
 ];
 
@@ -46,14 +56,12 @@ const forgotPasswordValidator = [
 
 const resetPasswordValidator = [
   body('token').optional().isString().trim().notEmpty().withMessage('Reset token is invalid'),
-  body('password')
-    .notEmpty()
-    .withMessage('New password is required')
-    .isLength({ min: 8 })
-    .withMessage('Password must be at least 8 characters'),
+  strongPasswordRule('password', 'Password'),
 ];
 
 module.exports = {
+  STRONG_PASSWORD_REGEX,
+  strongPasswordRule,
   registerValidator,
   loginValidator,
   forgotPasswordValidator,

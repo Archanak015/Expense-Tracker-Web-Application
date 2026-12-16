@@ -13,22 +13,29 @@ function pruneExpiredTokens() {
   }
 }
 
-function generateAccessToken(userId) {
+function generateAccessToken(userId, extraClaims = {}) {
   const jti = crypto.randomUUID();
-  return jwt.sign({ id: userId.toString(), jti, type: 'access' }, env.jwtSecret, {
-    expiresIn: env.jwtExpiresIn,
-  });
+  return jwt.sign(
+    { id: userId.toString(), jti, type: 'access', ...extraClaims },
+    env.jwtSecret,
+    { expiresIn: env.jwtExpiresIn }
+  );
 }
 
-function generateRefreshToken(userId) {
+function generateRefreshToken(userId, sessionId = crypto.randomUUID()) {
   const jti = crypto.randomUUID();
-  return jwt.sign({ id: userId.toString(), jti, type: 'refresh' }, env.jwtRefreshSecret, {
-    expiresIn: env.jwtRefreshExpiresIn,
-  });
+  return jwt.sign(
+    { id: userId.toString(), jti, sid: sessionId, type: 'refresh' },
+    env.jwtRefreshSecret,
+    { expiresIn: env.jwtRefreshExpiresIn }
+  );
 }
 
 function verifyAccessToken(token) {
   const decoded = jwt.verify(token, env.jwtSecret);
+  if (decoded.type && decoded.type !== 'access') {
+    throw new Error('Invalid token type');
+  }
   if (decoded.jti && revokedTokens.has(decoded.jti)) {
     throw new Error('Token has been revoked');
   }
@@ -36,7 +43,14 @@ function verifyAccessToken(token) {
 }
 
 function verifyRefreshToken(token) {
-  return jwt.verify(token, env.jwtRefreshSecret);
+  const decoded = jwt.verify(token, env.jwtRefreshSecret);
+  if (decoded.type && decoded.type !== 'refresh') {
+    throw new Error('Invalid refresh token type');
+  }
+  if (decoded.jti && revokedTokens.has(decoded.jti)) {
+    throw new Error('Refresh token has been revoked');
+  }
+  return decoded;
 }
 
 function revokeAccessToken(token) {
