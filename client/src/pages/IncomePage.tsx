@@ -1,25 +1,20 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Download, Edit2, Plus, Search, Trash2, Wallet } from 'lucide-react';
 import { categoryService, incomeService } from '../services/financeService';
 import { Category, Income } from '../types';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../hooks/useAuth';
 import { useNotifications } from '../context/NotificationContext';
 import { useDebounce } from '../hooks/useDebounce';
 import { exportRowsToCsv, formatCurrency, formatDate } from '../utils/formatters';
-import { Button } from '../components/common/Button';
-import { Modal } from '../components/common/Modal';
-import { EmptyState } from '../components/common/EmptyState';
+import { Button } from '../components/ui/Button';
+import { Modal } from '../components/ui/Modal';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { EmptyState } from '../components/ui/EmptyState';
+import { ErrorState } from '../components/ui/ErrorState';
+import { Loader } from '../components/ui/Loader';
+import { DataTable, TableColumn } from '../components/tables/DataTable';
+import { IncomeForm, IncomeFormValues } from '../components/forms/IncomeForm';
 import { getApiErrorMessage } from '../services/api';
-
-interface IncomeFormValues {
-  title: string;
-  amount: number;
-  category: string;
-  source: string;
-  date: string;
-  notes: string;
-}
 
 export const IncomePage: React.FC = () => {
   const { user } = useAuth();
@@ -28,10 +23,12 @@ export const IncomePage: React.FC = () => {
 
   const [items, setItems] = useState<Income[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [total, setTotal] = useState(0);
   const [totalAmount, setTotalAmount] = useState(0);
   const [page, setPage] = useState(1);
   const [pages, setPages] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 300);
@@ -41,16 +38,11 @@ export const IncomePage: React.FC = () => {
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<Income | null>(null);
-
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors, isSubmitting },
-  } = useForm<IncomeFormValues>();
+  const [deletingItem, setDeletingItem] = useState<Income | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
+    setError('');
     try {
       const [res, cats] = await Promise.all([
         incomeService.list({
@@ -64,11 +56,14 @@ export const IncomePage: React.FC = () => {
         categoryService.list('income'),
       ]);
       setItems(res.data);
+      setTotal(res.total);
       setTotalAmount(res.totalAmount);
       setPages(res.pages);
       setCategories(cats);
     } catch (err) {
-      pushToast(getApiErrorMessage(err, 'Failed to load income records'), 'error');
+      const msg = getApiErrorMessage(err, 'Failed to load income records');
+      setError(msg);
+      pushToast(msg, 'error');
     } finally {
       setLoading(false);
     }
@@ -80,29 +75,13 @@ export const IncomePage: React.FC = () => {
 
   const openCreateModal = () => {
     setEditingItem(null);
-    reset({
-      title: '',
-      amount: 0,
-      category: categories[0]?.name || 'Salary',
-      source: '',
-      date: new Date().toISOString().slice(0, 10),
-      notes: '',
-    });
     setIsModalOpen(true);
   };
 
-  const openEditModal = (item: Income) => {
+  const openEditModal = useCallback((item: Income) => {
     setEditingItem(item);
-    reset({
-      title: item.title,
-      amount: item.amount,
-      category: item.category,
-      source: item.source || '',
-      date: item.date.slice(0, 10),
-      notes: item.notes || '',
-    });
     setIsModalOpen(true);
-  };
+  }, []);
 
   const onSubmit = async (values: IncomeFormValues) => {
     try {
@@ -126,10 +105,12 @@ export const IncomePage: React.FC = () => {
     }
   };
 
-  const handleDelete = async (id: string) => {
+  const confirmDelete = async () => {
+    if (!deletingItem) return;
     try {
-      await incomeService.remove(id);
+      await incomeService.remove(deletingItem._id);
       pushToast('Income deleted', 'info');
+      setDeletingItem(null);
       await loadData();
     } catch (err) {
       pushToast(getApiErrorMessage(err, 'Failed to delete income'), 'error');
@@ -143,6 +124,76 @@ export const IncomePage: React.FC = () => {
       items.map((i) => [i.title, i.category, i.source || '', i.amount, i.date.slice(0, 10), i.notes || ''])
     );
   };
+
+  const columns: TableColumn<Income>[] = useMemo(
+    () => [
+      {
+        key: 'title',
+        header: 'Title',
+        render: (item) => (
+          <div>
+            <span className="font-medium text-slate-900 dark:text-white">{item.title}</span>
+            {item.notes && <p className="text-xs text-slate-500">{item.notes}</p>}
+          </div>
+        ),
+      },
+      {
+        key: 'category',
+        header: 'Category',
+        render: (item) => (
+          <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+            {item.category}
+          </span>
+        ),
+      },
+      {
+        key: 'source',
+        header: 'Source',
+        render: (item) => <span className="text-slate-500">{item.source || '-'}</span>,
+      },
+      {
+        key: 'date',
+        header: 'Date',
+        render: (item) => <span className="text-slate-500">{formatDate(item.date)}</span>,
+      },
+      {
+        key: 'amount',
+        header: 'Amount',
+        align: 'right',
+        render: (item) => (
+          <span className="font-semibold text-emerald-600">
+            +{formatCurrency(item.amount, currency)}
+          </span>
+        ),
+      },
+      {
+        key: 'actions',
+        header: 'Actions',
+        align: 'right',
+        render: (item) => (
+          <div className="inline-flex gap-1">
+            <button
+              type="button"
+              onClick={() => openEditModal(item)}
+              aria-label={`Edit ${item.title}`}
+              className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-indigo-600 dark:hover:bg-slate-800"
+            >
+              <Edit2 className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setDeletingItem(item)}
+              aria-label={`Delete ${item.title}`}
+              className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </div>
+        ),
+      },
+    ],
+    [currency, openEditModal]
+  );
 
   return (
     <div className="space-y-6">
@@ -229,9 +280,10 @@ export const IncomePage: React.FC = () => {
         </select>
       </div>
 
-      {/* List */}
-      {loading ? (
-        <div className="glass-card h-64 animate-pulse bg-slate-200/50 dark:bg-slate-800/50" />
+      {error ? (
+        <ErrorState message={error} onRetry={loadData} />
+      ) : loading ? (
+        <Loader label="Loading income records..." />
       ) : items.length === 0 ? (
         <EmptyState
           icon={Wallet}
@@ -245,90 +297,15 @@ export const IncomePage: React.FC = () => {
           }
         />
       ) : (
-        <div className="glass-card overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500 dark:border-slate-800 dark:bg-slate-800/60">
-                <tr>
-                  <th className="px-4 py-3">Title</th>
-                  <th className="px-4 py-3">Category</th>
-                  <th className="px-4 py-3">Source</th>
-                  <th className="px-4 py-3">Date</th>
-                  <th className="px-4 py-3 text-right">Amount</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {items.map((item) => (
-                  <tr key={item._id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                    <td className="px-4 py-3 font-medium text-slate-900 dark:text-white">
-                      {item.title}
-                      {item.notes && (
-                        <p className="text-xs font-normal text-slate-500">{item.notes}</p>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-                        {item.category}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-slate-500">{item.source || '-'}</td>
-                    <td className="px-4 py-3 text-slate-500">{formatDate(item.date)}</td>
-                    <td className="px-4 py-3 text-right font-semibold text-emerald-600">
-                      +{formatCurrency(item.amount, currency)}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="inline-flex gap-1">
-                        <button
-                          type="button"
-                          onClick={() => openEditModal(item)}
-                          aria-label={`Edit ${item.title}`}
-                          className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-indigo-600 dark:hover:bg-slate-800"
-                        >
-                          <Edit2 className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(item._id)}
-                          aria-label={`Delete ${item.title}`}
-                          className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {pages > 1 && (
-            <div className="flex items-center justify-between border-t border-slate-100 px-4 py-3 dark:border-slate-800">
-              <span className="text-xs text-slate-500">
-                Page {page} of {pages}
-              </span>
-              <div className="flex gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page <= 1}
-                  onClick={() => setPage((p) => p - 1)}
-                >
-                  Previous
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page >= pages}
-                  onClick={() => setPage((p) => p + 1)}
-                >
-                  Next
-                </Button>
-              </div>
-            </div>
-          )}
-        </div>
+        <DataTable
+          columns={columns}
+          data={items}
+          rowKey={(item) => item._id}
+          page={page}
+          pages={pages}
+          total={total}
+          onPageChange={setPage}
+        />
       )}
 
       <Modal
@@ -336,108 +313,24 @@ export const IncomePage: React.FC = () => {
         onClose={() => setIsModalOpen(false)}
         title={editingItem ? 'Edit Income' : 'Add Income'}
       >
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <div>
-            <label htmlFor="inc-title" className="mb-1 block text-sm font-medium">
-              Title
-            </label>
-            <input
-              id="inc-title"
-              type="text"
-              placeholder="Monthly Salary"
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
-              {...register('title', { required: 'Title is required' })}
-            />
-            {errors.title && <p className="mt-1 text-xs text-rose-600">{errors.title.message}</p>}
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="inc-amount" className="mb-1 block text-sm font-medium">
-                Amount
-              </label>
-              <input
-                id="inc-amount"
-                type="number"
-                step="0.01"
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
-                {...register('amount', {
-                  required: 'Amount is required',
-                  min: { value: 0.01, message: 'Must be greater than 0' },
-                })}
-              />
-              {errors.amount && (
-                <p className="mt-1 text-xs text-rose-600">{errors.amount.message}</p>
-              )}
-            </div>
-
-            <div>
-              <label htmlFor="inc-category" className="mb-1 block text-sm font-medium">
-                Category
-              </label>
-              <select
-                id="inc-category"
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
-                {...register('category', { required: true })}
-              >
-                {(categories.length ? categories : [{ _id: '1', name: 'Salary' }]).map((c) => (
-                  <option key={c._id} value={c.name}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="inc-source" className="mb-1 block text-sm font-medium">
-                Source / Employer
-              </label>
-              <input
-                id="inc-source"
-                type="text"
-                placeholder="Acme Corp"
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
-                {...register('source')}
-              />
-            </div>
-
-            <div>
-              <label htmlFor="inc-date" className="mb-1 block text-sm font-medium">
-                Date
-              </label>
-              <input
-                id="inc-date"
-                type="date"
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
-                {...register('date', { required: 'Date is required' })}
-              />
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="inc-notes" className="mb-1 block text-sm font-medium">
-              Notes
-            </label>
-            <textarea
-              id="inc-notes"
-              rows={2}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
-              {...register('notes')}
-            />
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" onClick={() => setIsModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" isLoading={isSubmitting}>
-              {editingItem ? 'Save Changes' : 'Add Income'}
-            </Button>
-          </div>
-        </form>
+        <IncomeForm
+          initialData={editingItem}
+          categories={categories}
+          onSubmit={onSubmit}
+          onCancel={() => setIsModalOpen(false)}
+        />
       </Modal>
+
+      <ConfirmDialog
+        isOpen={Boolean(deletingItem)}
+        title="Delete Income"
+        message={`Are you sure you want to delete "${deletingItem?.title}"? This action cannot be undone.`}
+        confirmLabel="Delete"
+        onConfirm={confirmDelete}
+        onCancel={() => setDeletingItem(null)}
+      />
     </div>
   );
 };
+
+export default IncomePage;

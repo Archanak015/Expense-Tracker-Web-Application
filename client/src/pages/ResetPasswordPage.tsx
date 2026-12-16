@@ -5,7 +5,8 @@ import { AuthLayout } from '../layouts/AuthLayout';
 import { authService } from '../services/authService';
 import { useNotifications } from '../context/NotificationContext';
 import { getApiErrorMessage } from '../services/api';
-import { Button } from '../components/common/Button';
+import { passwordValidation } from '../utils/validators';
+import { Button } from '../components/ui/Button';
 
 interface ResetFormValues {
   token: string;
@@ -73,10 +74,7 @@ export const ResetPasswordPage: React.FC = () => {
             type="password"
             placeholder="Minimum 8 characters"
             className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800"
-            {...register('password', {
-              required: 'New password is required',
-              minLength: { value: 8, message: 'Must be at least 8 characters' },
-            })}
+            {...register('password', passwordValidation)}
           />
           {errors.password && (
             <p className="mt-1 text-xs text-rose-600">{errors.password.message}</p>
@@ -115,3 +113,5 @@ export const ResetPasswordPage: React.FC = () => {
     </AuthLayout>
   );
 };
+
+export default ResetPasswordPage;

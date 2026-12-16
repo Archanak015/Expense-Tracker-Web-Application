@@ -1,9 +1,12 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowDownRight,
   ArrowUpRight,
+  Bell,
   DollarSign,
   PiggyBank,
+  ShieldCheck,
   TrendingDown,
   TrendingUp,
   Wallet,
@@ -11,17 +14,18 @@ import {
 import { Link } from 'react-router-dom';
 import { analyticsService } from '../services/financeService';
 import { DashboardData } from '../types';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../hooks/useAuth';
+import { useNotifications } from '../context/NotificationContext';
 import { formatCurrency, formatDate, getCurrentMonthKey } from '../utils/formatters';
-import { StatCard } from '../components/common/StatCard';
-import {
-  CategoryBreakdownPieChart,
-  IncomeExpenseBarChart,
-} from '../components/analytics/Charts';
+import { StatCard } from '../components/ui/StatCard';
+import { Card } from '../components/ui/Card';
+import { ErrorState } from '../components/ui/ErrorState';
+import { CategoryPieChart, IncomeVsExpenseChart } from '../components/charts/FinanceCharts';
 import { getApiErrorMessage } from '../services/api';
 
 export const DashboardPage: React.FC = () => {
   const { user } = useAuth();
+  const { notifications } = useNotifications();
   const [month, setMonth] = useState(getCurrentMonthKey());
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -45,6 +49,22 @@ export const DashboardPage: React.FC = () => {
   useEffect(() => {
     loadDashboard();
   }, [loadDashboard]);
+
+  const budgetMetrics = useMemo(() => {
+    if (!data?.budgetProgress?.length) {
+      return { totalBudget: 0, remainingBudget: 0, alertBudgets: [] };
+    }
+    const overall = data.budgetProgress.find((b) => b.category === 'Overall');
+    const totalBudget = overall
+      ? overall.limit
+      : data.budgetProgress.reduce((sum, b) => sum + b.limit, 0);
+    const totalSpent = overall
+      ? overall.spent
+      : data.budgetProgress.reduce((sum, b) => sum + b.spent, 0);
+    const remainingBudget = Math.max(0, Number((totalBudget - totalSpent).toFixed(2)));
+    const alertBudgets = data.budgetProgress.filter((b) => b.status !== 'ok');
+    return { totalBudget, remainingBudget, alertBudgets };
+  }, [data]);
 
   return (
     <div className="space-y-6">
@@ -72,22 +92,37 @@ export const DashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
-          {error}
-        </div>
-      )}
+      {error && <ErrorState message={error} onRetry={loadDashboard} />}
 
       {loading ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {[1, 2, 3, 4].map((i) => (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {[1, 2, 3, 4, 5, 6].map((i) => (
             <div key={i} className="glass-card h-28 animate-pulse bg-slate-200/60 dark:bg-slate-800/60" />
           ))}
         </div>
       ) : (
         data && (
           <>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {budgetMetrics.alertBudgets.length > 0 && (
+              <div
+                role="alert"
+                className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-200"
+              >
+                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+                <div className="text-sm">
+                  <p className="font-semibold">
+                    Budget Alerts ({budgetMetrics.alertBudgets.length})
+                  </p>
+                  <p className="text-xs opacity-90">
+                    {budgetMetrics.alertBudgets
+                      .map((b) => `${b.category}: ${b.percentUsed}% used`)
+                      .join(' • ')}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
               <StatCard
                 title="Current Balance"
                 value={formatCurrency(data.summary.currentBalance, currency)}
@@ -96,21 +131,35 @@ export const DashboardPage: React.FC = () => {
                 tone="indigo"
               />
               <StatCard
-                title="Monthly Income"
+                title="Total Income"
                 value={formatCurrency(data.summary.totalIncome, currency)}
-                subtitle={`Selected period: ${data.month}`}
+                subtitle={`Period: ${data.month}`}
                 icon={TrendingUp}
                 tone="emerald"
               />
               <StatCard
-                title="Monthly Expenses"
+                title="Total Expenses"
                 value={formatCurrency(data.summary.totalExpenses, currency)}
-                subtitle={`Selected period: ${data.month}`}
+                subtitle={`Period: ${data.month}`}
                 icon={TrendingDown}
                 tone="rose"
               />
               <StatCard
-                title="Monthly Savings"
+                title="Monthly Budget"
+                value={formatCurrency(budgetMetrics.totalBudget, currency)}
+                subtitle={`${data.budgetProgress.length} active budget(s)`}
+                icon={ShieldCheck}
+                tone="indigo"
+              />
+              <StatCard
+                title="Remaining Budget"
+                value={formatCurrency(budgetMetrics.remainingBudget, currency)}
+                subtitle="Available spending headroom"
+                icon={DollarSign}
+                tone="emerald"
+              />
+              <StatCard
+                title="Savings"
                 value={formatCurrency(data.summary.savings, currency)}
                 subtitle={`Savings rate: ${data.summary.savingsRate}%`}
                 icon={PiggyBank}
@@ -119,54 +168,39 @@ export const DashboardPage: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-              <div className="glass-card p-6 xl:col-span-2">
-                <div className="mb-4 flex items-center justify-between">
-                  <div>
-                    <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                      Income vs Expenses (6-Month Trend)
-                    </h2>
-                    <p className="text-xs text-slate-500">
-                      Compare monthly inflows against spending
-                    </p>
-                  </div>
+              <Card
+                title="Income vs Expenses (6-Month Trend)"
+                subtitle="Compare monthly inflows against spending"
+                action={
                   <Link
                     to="/analytics"
                     className="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
                   >
                     Full Analytics &rarr;
                   </Link>
-                </div>
-                <IncomeExpenseBarChart data={data.monthlyTrend} currency={currency} />
-              </div>
+                }
+                className="xl:col-span-2"
+              >
+                <IncomeVsExpenseChart data={data.monthlyTrend} currency={currency} />
+              </Card>
 
-              <div className="glass-card p-6">
-                <div className="mb-4">
-                  <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                    Expense Breakdown
-                  </h2>
-                  <p className="text-xs text-slate-500">Spending distribution by category</p>
-                </div>
-                <CategoryBreakdownPieChart
-                  data={data.categories.expenseCategories}
-                  currency={currency}
-                />
-              </div>
+              <Card title="Expense Breakdown" subtitle="Spending distribution by category">
+                <CategoryPieChart data={data.categories.expenseCategories} currency={currency} />
+              </Card>
             </div>
 
-            <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-              <div className="glass-card p-6">
-                <div className="mb-4 flex items-center justify-between">
-                  <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                    Budget Progress
-                  </h2>
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+              <Card
+                title="Budget Progress"
+                action={
                   <Link
                     to="/budgets"
                     className="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
                   >
                     Manage Budgets &rarr;
                   </Link>
-                </div>
-
+                }
+              >
                 {data.budgetProgress.length === 0 ? (
                   <p className="py-8 text-center text-sm text-slate-500">
                     No budgets configured for {data.month}.{' '}
@@ -206,21 +240,19 @@ export const DashboardPage: React.FC = () => {
                     })}
                   </div>
                 )}
-              </div>
+              </Card>
 
-              <div className="glass-card p-6">
-                <div className="mb-4 flex items-center justify-between">
-                  <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                    Recent Transactions
-                  </h2>
+              <Card
+                title="Recent Transactions"
+                action={
                   <Link
                     to="/expenses"
                     className="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
                   >
                     View All &rarr;
                   </Link>
-                </div>
-
+                }
+              >
                 {data.recentTransactions.length === 0 ? (
                   <div className="flex flex-col items-center py-8 text-center text-sm text-slate-500">
                     <DollarSign className="mb-2 h-6 w-6 text-slate-400" />
@@ -229,7 +261,7 @@ export const DashboardPage: React.FC = () => {
                 ) : (
                   <div className="divide-y divide-slate-100 dark:divide-slate-800">
                     {data.recentTransactions.map((tx) => (
-                      <div key={tx._id} className="flex items-center justify-between py-3">
+                      <div key={tx._id} className="flex items-center justify-between py-2.5">
                         <div className="flex items-center gap-3">
                           <div
                             className={`rounded-lg p-2 ${
@@ -265,7 +297,35 @@ export const DashboardPage: React.FC = () => {
                     ))}
                   </div>
                 )}
-              </div>
+              </Card>
+
+              <Card
+                title="Notifications"
+                subtitle={`${data.summary.unreadAlerts} unread alert(s)`}
+              >
+                {notifications.length === 0 ? (
+                  <div className="flex flex-col items-center py-8 text-center text-sm text-slate-500">
+                    <Bell className="mb-2 h-6 w-6 text-slate-400" />
+                    No active notifications.
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {notifications.slice(0, 4).map((n) => (
+                      <div
+                        key={n._id}
+                        className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40"
+                      >
+                        <p className="text-xs font-semibold text-slate-900 dark:text-white">
+                          {n.title}
+                        </p>
+                        <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
+                          {n.message}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Card>
             </div>
           </>
         )
@@ -273,3 +333,5 @@ export const DashboardPage: React.FC = () => {
     </div>
   );
 };
+
+export default DashboardPage;

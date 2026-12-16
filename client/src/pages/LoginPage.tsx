@@ -2,10 +2,11 @@ import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AuthLayout } from '../layouts/AuthLayout';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../hooks/useAuth';
 import { useNotifications } from '../context/NotificationContext';
 import { getApiErrorMessage } from '../services/api';
-import { Button } from '../components/common/Button';
+import { emailValidation } from '../utils/validators';
+import { Button } from '../components/ui/Button';
 
 interface LoginFormValues {
   email: string;
@@ -63,10 +64,7 @@ export const LoginPage: React.FC = () => {
             autoComplete="email"
             placeholder="alex@company.com"
             className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800"
-            {...register('email', {
-              required: 'Email is required',
-              pattern: { value: /^\S+@\S+\.\S+$/, message: 'Enter a valid email address' },
-            })}
+            {...register('email', emailValidation)}
           />
           {errors.email && (
             <p className="mt-1 text-xs text-rose-600">{errors.email.message}</p>
@@ -112,3 +110,5 @@ export const LoginPage: React.FC = () => {
     </AuthLayout>
   );
 };
+
+export default LoginPage;

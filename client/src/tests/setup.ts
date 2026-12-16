@@ -1,5 +1,4 @@
 import '@testing-library/jest-dom';
-import React from 'react';
 import { vi } from 'vitest';
 
 class ResizeObserverMock {
@@ -23,7 +22,3 @@ Object.defineProperty(window, 'matchMedia', {
     dispatchEvent: vi.fn(),
   })),
 });
-
-vi.mock('react-chartjs-2', () => ({
-  Doughnut: () => React.createElement('div', { 'data-testid': 'chartjs-doughnut' }),
-}));

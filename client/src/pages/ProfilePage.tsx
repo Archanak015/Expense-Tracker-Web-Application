@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Camera, KeyRound, UserCheck } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+import { Camera, KeyRound, Trash2, UserCheck } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { CURRENCIES } from '../constants';
+import { useUser } from '../hooks/useUser';
 import { useNotifications } from '../context/NotificationContext';
-import { userService } from '../services/financeService';
 import { getApiErrorMessage } from '../services/api';
-import { Button } from '../components/common/Button';
+import { Button } from '../components/ui/Button';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { CurrencyCode } from '../types';
 
 interface ProfileFormValues {
@@ -24,18 +26,20 @@ interface PasswordFormValues {
 }
 
 export const ProfilePage: React.FC = () => {
-  const { user, setUser } = useAuth();
+  const { profile, updateProfile, changePassword, uploadAvatar, deleteAccount } = useUser();
   const { pushToast } = useNotifications();
+  const navigate = useNavigate();
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   const profileForm = useForm<ProfileFormValues>({
     defaultValues: {
-      name: user?.name || '',
-      phone: user?.phone || '',
-      occupation: user?.occupation || '',
-      currency: user?.currency || 'USD',
-      monthlySavingsGoal: user?.monthlySavingsGoal || 0,
-      notificationsEnabled: user?.notificationsEnabled ?? true,
+      name: profile?.name || '',
+      phone: profile?.phone || '',
+      occupation: profile?.occupation || '',
+      currency: profile?.currency || 'USD',
+      monthlySavingsGoal: profile?.monthlySavingsGoal || 0,
+      notificationsEnabled: profile?.notificationsEnabled ?? true,
     },
   });
 
@@ -44,11 +48,10 @@ export const ProfilePage: React.FC = () => {
 
   const onUpdateProfile = async (values: ProfileFormValues) => {
     try {
-      const updated = await userService.updateProfile({
+      await updateProfile({
         ...values,
         monthlySavingsGoal: Number(values.monthlySavingsGoal) || 0,
       });
-      setUser(updated);
       pushToast('Profile updated successfully', 'success');
     } catch (err) {
       pushToast(getApiErrorMessage(err, 'Failed to update profile'), 'error');
@@ -57,7 +60,7 @@ export const ProfilePage: React.FC = () => {
 
   const onChangePassword = async (values: PasswordFormValues) => {
     try {
-      const msg = await userService.changePassword({
+      const msg = await changePassword({
         currentPassword: values.currentPassword,
         newPassword: values.newPassword,
       });
@@ -73,13 +76,22 @@ export const ProfilePage: React.FC = () => {
     if (!file) return;
     setUploadingAvatar(true);
     try {
-      const updated = await userService.uploadAvatar(file);
-      setUser(updated);
+      await uploadAvatar(file);
       pushToast('Avatar uploaded successfully', 'success');
     } catch (err) {
       pushToast(getApiErrorMessage(err, 'Avatar upload failed'), 'error');
     } finally {
       setUploadingAvatar(false);
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    try {
+      await deleteAccount();
+      pushToast('Account deleted', 'info');
+      navigate('/login', { replace: true });
+    } catch (err) {
+      pushToast(getApiErrorMessage(err, 'Failed to delete account'), 'error');
     }
   };
 
@@ -97,15 +109,16 @@ export const ProfilePage: React.FC = () => {
       {/* Avatar Header */}
       <div className="glass-card flex flex-col items-center gap-5 p-6 sm:flex-row">
         <div className="relative">
-          {user?.avatar ? (
+          {profile?.avatar ? (
             <img
-              src={user.avatar}
-              alt={user.name}
+              src={profile.avatar}
+              alt={profile.name}
+              loading="lazy"
               className="h-20 w-20 rounded-full border-2 border-indigo-500 object-cover"
             />
           ) : (
             <div className="flex h-20 w-20 items-center justify-center rounded-full bg-indigo-600 text-2xl font-bold text-white">
-              {user?.name?.charAt(0).toUpperCase() || 'U'}
+              {profile?.name?.charAt(0).toUpperCase() || 'U'}
             </div>
           )}
           <label
@@ -125,19 +138,23 @@ export const ProfilePage: React.FC = () => {
           </label>
         </div>
 
-        <div className="text-center sm:text-left">
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-white">{user?.name}</h2>
-          <p className="text-sm text-slate-500">{user?.email}</p>
+        <div className="flex-1 text-center sm:text-left">
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-white">{profile?.name}</h2>
+          <p className="text-sm text-slate-500">{profile?.email}</p>
           <p className="mt-1 text-xs text-slate-400">
             {uploadingAvatar
               ? 'Uploading avatar...'
               : 'Click the camera icon to upload a PNG, JPG, or WEBP avatar (max 2MB).'}
           </p>
         </div>
+
+        <Button variant="danger" size="sm" onClick={() => setConfirmDeleteOpen(true)}>
+          <Trash2 className="h-4 w-4" />
+          Delete Account
+        </Button>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* Profile Form */}
         <form
           onSubmit={profileForm.handleSubmit(onUpdateProfile)}
           className="glass-card space-y-4 p-6"
@@ -200,13 +217,11 @@ export const ProfilePage: React.FC = () => {
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
                 {...profileForm.register('currency')}
               >
-                <option value="USD">USD ($)</option>
-                <option value="EUR">EUR (€)</option>
-                <option value="GBP">GBP (£)</option>
-                <option value="INR">INR (₹)</option>
-                <option value="CAD">CAD ($)</option>
-                <option value="AUD">AUD ($)</option>
-                <option value="JPY">JPY (¥)</option>
+                {CURRENCIES.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.label}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -238,7 +253,6 @@ export const ProfilePage: React.FC = () => {
           </Button>
         </form>
 
-        {/* Change Password Form */}
         <form
           onSubmit={passwordForm.handleSubmit(onChangePassword)}
           className="glass-card space-y-4 p-6"
@@ -314,6 +328,17 @@ export const ProfilePage: React.FC = () => {
           </Button>
         </form>
       </div>
+
+      <ConfirmDialog
+        isOpen={confirmDeleteOpen}
+        title="Delete Account"
+        message="This will permanently delete your account and all income, expense, budget, and notification records."
+        confirmLabel="Delete Permanently"
+        onConfirm={handleDeleteAccount}
+        onCancel={() => setConfirmDeleteOpen(false)}
+      />
     </div>
   );
 };
+
+export default ProfilePage;

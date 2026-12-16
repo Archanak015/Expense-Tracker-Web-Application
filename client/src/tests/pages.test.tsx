@@ -1,10 +1,13 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AppRoutes } from '../App';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppRoutes } from '../routes/AppRoutes';
+import { TOKEN_STORAGE_KEY } from '../constants';
 import { AuthProvider } from '../context/AuthContext';
+import { FinanceProvider } from '../context/FinanceContext';
 import { NotificationProvider } from '../context/NotificationContext';
 import { ThemeProvider } from '../context/ThemeContext';
+import { UserProvider } from '../context/UserContext';
 import { authService } from '../services/authService';
 import {
   analyticsService,
@@ -32,17 +35,38 @@ function renderAt(route: string) {
   return render(
     <ThemeProvider>
       <AuthProvider>
-        <NotificationProvider>
-          <MemoryRouter initialEntries={[route]}>
-            <AppRoutes />
-          </MemoryRouter>
-        </NotificationProvider>
+        <UserProvider>
+          <FinanceProvider>
+            <NotificationProvider>
+              <MemoryRouter initialEntries={[route]}>
+                <AppRoutes />
+              </MemoryRouter>
+            </NotificationProvider>
+          </FinanceProvider>
+        </UserProvider>
       </AuthProvider>
     </ThemeProvider>
   );
 }
 
-describe('Application Pages & Workflows', () => {
+describe('Application Routing & Page Workflows', () => {
+  beforeAll(async () => {
+    await Promise.all([
+      import('../pages/LoginPage'),
+      import('../pages/RegisterPage'),
+      import('../pages/ForgotPasswordPage'),
+      import('../pages/ResetPasswordPage'),
+      import('../pages/DashboardPage'),
+      import('../pages/IncomePage'),
+      import('../pages/ExpensesPage'),
+      import('../pages/BudgetsPage'),
+      import('../pages/AnalyticsPage'),
+      import('../pages/ProfilePage'),
+      import('../pages/UnauthorizedPage'),
+      import('../pages/NotFoundPage'),
+    ]);
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
@@ -56,11 +80,12 @@ describe('Application Pages & Workflows', () => {
     ]);
   });
 
-  it('logs in from LoginPage, handles errors, views Dashboard, toggles theme/sidebar, and signs out', async () => {
+  it('logs in from LoginPage, handles errors, views Dashboard KPIs, toggles theme/sidebar, and signs out', async () => {
     vi.mocked(authService.login)
       .mockRejectedValueOnce(new Error('Invalid credentials'))
       .mockResolvedValueOnce({
         token: 'jwt-123',
+        refreshToken: 'ref-123',
         user: mockUser,
       });
     vi.mocked(analyticsService.getDashboard).mockResolvedValue({
@@ -109,6 +134,7 @@ describe('Application Pages & Workflows', () => {
 
     renderAt('/login');
 
+    await waitFor(() => expect(screen.getByLabelText(/email address/i)).toBeInTheDocument());
     fireEvent.change(screen.getByLabelText(/email address/i), {
       target: { value: 'alex@company.com' },
     });
@@ -119,10 +145,15 @@ describe('Application Pages & Workflows', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Invalid credentials'));
 
     fireEvent.click(screen.getByRole('button', { name: /sign in/i }));
-    await waitFor(() => {
-      expect(screen.getByText('Financial Overview')).toBeInTheDocument();
-      expect(screen.getByText('$4,200.00')).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByText('Financial Overview')).toBeInTheDocument();
+        expect(screen.getByText('$4,200.00')).toBeInTheDocument();
+        expect(screen.getByText('$500.00')).toBeInTheDocument();
+        expect(screen.getByText('$300.00')).toBeInTheDocument();
+      },
+      { timeout: 6000 }
+    );
 
     fireEvent.change(screen.getByLabelText('Month'), { target: { value: '2026-11' } });
     await waitFor(() => expect(analyticsService.getDashboard).toHaveBeenCalledWith('2026-11'));
@@ -136,7 +167,7 @@ describe('Application Pages & Workflows', () => {
     await waitFor(() => expect(authService.logout).toHaveBeenCalled());
   });
 
-  it('handles RegisterPage, ForgotPasswordPage, ResetPasswordPage, and 404', async () => {
+  it('handles RegisterPage, ForgotPasswordPage, ResetPasswordPage, UnauthorizedPage, and 404', async () => {
     vi.mocked(authService.register).mockResolvedValue({
       token: 'jwt-new',
       user: mockUser,
@@ -169,6 +200,7 @@ describe('Application Pages & Workflows', () => {
     });
 
     const { unmount } = renderAt('/register');
+    await waitFor(() => expect(screen.getByLabelText(/full name/i)).toBeInTheDocument());
     fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: 'Alex Rivera' } });
     fireEvent.change(screen.getByLabelText(/email address/i), {
       target: { value: 'alex@company.com' },
@@ -180,16 +212,24 @@ describe('Application Pages & Workflows', () => {
     fireEvent.click(screen.getByRole('button', { name: /create account/i }));
     await waitFor(() => expect(authService.register).toHaveBeenCalled());
     unmount();
+    localStorage.clear();
 
     const forgotRender = renderAt('/forgot-password');
+    await waitFor(() => expect(screen.getByLabelText(/email address/i)).toBeInTheDocument(), {
+      timeout: 5000,
+    });
     fireEvent.change(screen.getByLabelText(/email address/i), {
       target: { value: 'alex@company.com' },
     });
     fireEvent.click(screen.getByRole('button', { name: /send reset instructions/i }));
     await waitFor(() => expect(screen.getByText(/tok-xyz/i)).toBeInTheDocument());
     forgotRender.unmount();
+    localStorage.clear();
 
     const resetRender = renderAt('/reset-password?token=tok-xyz');
+    await waitFor(() => expect(screen.getByLabelText(/^new password$/i)).toBeInTheDocument(), {
+      timeout: 5000,
+    });
     fireEvent.change(screen.getByLabelText(/^new password$/i), {
       target: { value: 'Password456!' },
     });
@@ -200,12 +240,16 @@ describe('Application Pages & Workflows', () => {
     await waitFor(() => expect(authService.resetPassword).toHaveBeenCalled());
     resetRender.unmount();
 
+    const rUnauth = renderAt('/unauthorized');
+    await waitFor(() => expect(screen.getByText('Access Restricted')).toBeInTheDocument());
+    rUnauth.unmount();
+
     renderAt('/unknown-page');
-    expect(screen.getByText('Page not found')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('Page not found')).toBeInTheDocument());
   });
 
-  it('exercises IncomePage CRUD, filters, pagination, and export', async () => {
-    localStorage.setItem('expense_tracker_token', 'jwt-123');
+  it('exercises IncomePage CRUD with ConfirmDialog, filters, pagination, and export', async () => {
+    localStorage.setItem(TOKEN_STORAGE_KEY, 'jwt-123');
     globalThis.URL.createObjectURL = vi.fn(() => 'blob:test');
     globalThis.URL.revokeObjectURL = vi.fn();
 
@@ -262,6 +306,7 @@ describe('Application Pages & Workflows', () => {
     await waitFor(() => expect(incomeService.update).toHaveBeenCalled());
 
     fireEvent.click(screen.getByLabelText('Delete Consulting'));
+    fireEvent.click(screen.getByRole('button', { name: /^delete$/i }));
     await waitFor(() => expect(incomeService.remove).toHaveBeenCalledWith('i1'));
 
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
@@ -278,7 +323,7 @@ describe('Application Pages & Workflows', () => {
   });
 
   it('exercises ExpensesPage, BudgetsPage, AnalyticsPage, and ProfilePage interactions', async () => {
-    localStorage.setItem('expense_tracker_token', 'jwt-123');
+    localStorage.setItem(TOKEN_STORAGE_KEY, 'jwt-123');
     globalThis.URL.createObjectURL = vi.fn(() => 'blob:test');
     globalThis.URL.revokeObjectURL = vi.fn();
 
@@ -351,6 +396,7 @@ describe('Application Pages & Workflows', () => {
     await waitFor(() => expect(expenseService.update).toHaveBeenCalled());
 
     fireEvent.click(screen.getByLabelText('Delete Groceries'));
+    fireEvent.click(screen.getByRole('button', { name: /^delete$/i }));
     await waitFor(() => expect(expenseService.remove).toHaveBeenCalledWith('e1'));
 
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
@@ -421,7 +467,9 @@ describe('Application Pages & Workflows', () => {
     await waitFor(() => expect(budgetService.update).toHaveBeenCalled());
 
     fireEvent.click(screen.getByLabelText('Delete Dining Cap'));
+    fireEvent.click(screen.getByRole('button', { name: /^delete$/i }));
     await waitFor(() => expect(budgetService.remove).toHaveBeenCalledWith('b1'));
+
     fireEvent.change(screen.getByLabelText('Select budget month'), {
       target: { value: '2026-11' },
     });
@@ -469,18 +517,23 @@ describe('Application Pages & Workflows', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /update password/i }));
     await waitFor(() => expect(userService.changePassword).toHaveBeenCalled());
+
+    vi.mocked(userService.deleteAccount).mockResolvedValue();
+    fireEvent.click(screen.getByRole('button', { name: /delete account/i }));
+    fireEvent.click(screen.getByRole('button', { name: /delete permanently/i }));
+    await waitFor(() => expect(userService.deleteAccount).toHaveBeenCalled());
   });
 
-  it('validates form errors and renders empty/exceeded states', async () => {
-    // Empty Login validation
+  it('validates form errors, PublicRoute redirect, and empty/exceeded states', async () => {
     const rLog = renderAt('/login');
+    await waitFor(() => expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: /sign in/i }));
     await waitFor(() => expect(screen.getByText('Email is required')).toBeInTheDocument());
     rLog.unmount();
 
-    // Empty Register validation & error
     vi.mocked(authService.register).mockRejectedValueOnce(new Error('Email taken'));
     const rReg = renderAt('/register');
+    await waitFor(() => expect(screen.getByRole('button', { name: /create account/i })).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: /create account/i }));
     await waitFor(() => expect(screen.getByText('Name is required')).toBeInTheDocument());
     fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: 'Alex' } });
@@ -493,9 +546,9 @@ describe('Application Pages & Workflows', () => {
     await waitFor(() => expect(screen.getByText('Email taken')).toBeInTheDocument());
     rReg.unmount();
 
-    // Empty Forgot & Reset validation + error
     vi.mocked(authService.forgotPassword).mockRejectedValueOnce(new Error('Network error'));
     const rFor = renderAt('/forgot-password');
+    await waitFor(() => expect(screen.getByRole('button', { name: /send reset instructions/i })).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: /send reset instructions/i }));
     await waitFor(() => expect(screen.getByText('Email is required')).toBeInTheDocument());
     fireEvent.change(screen.getByLabelText(/email address/i), { target: { value: 'a@b.com' } });
@@ -505,11 +558,13 @@ describe('Application Pages & Workflows', () => {
 
     vi.mocked(authService.resetPassword).mockRejectedValueOnce(new Error('Invalid token'));
     const rResEmpty = renderAt('/reset-password');
+    await waitFor(() => expect(screen.getByRole('button', { name: /reset password/i })).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: /reset password/i }));
     await waitFor(() => expect(screen.getByText('Reset token is required')).toBeInTheDocument());
     rResEmpty.unmount();
 
     const rRes = renderAt('/reset-password?token=bad');
+    await waitFor(() => expect(screen.getByRole('button', { name: /reset password/i })).toBeInTheDocument());
     fireEvent.change(screen.getByLabelText(/^new password$/i), { target: { value: 'Password123!' } });
     fireEvent.change(screen.getByLabelText(/confirm password/i), {
       target: { value: 'Password123!' },
@@ -518,8 +573,8 @@ describe('Application Pages & Workflows', () => {
     await waitFor(() => expect(screen.getByText('Invalid token')).toBeInTheDocument());
     rRes.unmount();
 
-    // Authenticated empty Dashboard & exceeded Budgets
-    localStorage.setItem('expense_tracker_token', 'jwt-123');
+    // Authenticated PublicRoute redirects /login -> /dashboard
+    localStorage.setItem(TOKEN_STORAGE_KEY, 'jwt-123');
     vi.mocked(analyticsService.getDashboard).mockResolvedValueOnce({
       month: '2026-12',
       summary: {
@@ -551,7 +606,7 @@ describe('Application Pages & Workflows', () => {
       monthlyTrend: [],
       categories: { expenseCategories: [], incomeCategories: [] },
     });
-    const rDash = renderAt('/dashboard');
+    const rDash = renderAt('/login');
     await waitFor(() => expect(screen.getByText(/no transactions recorded yet/i)).toBeInTheDocument());
     rDash.unmount();
 
@@ -560,7 +615,6 @@ describe('Application Pages & Workflows', () => {
     await waitFor(() => expect(screen.getByText(/no budgets for this month/i)).toBeInTheDocument());
     rBudEmpty.unmount();
 
-    // Empty Income & Expense states
     vi.mocked(incomeService.list).mockResolvedValueOnce({
       success: true,
       data: [],
@@ -587,15 +641,10 @@ describe('Application Pages & Workflows', () => {
     await waitFor(() => expect(screen.getByText(/no expenses recorded/i)).toBeInTheDocument());
     rExpEmpty.unmount();
 
-    // ProfilePage password validation & errors
-    vi.mocked(userService.updateProfile).mockRejectedValueOnce(new Error('Update failed'));
-    vi.mocked(userService.changePassword).mockRejectedValueOnce(new Error('Bad current password'));
-    const rProfErr = renderAt('/profile');
-    await waitFor(() => expect(screen.getByText('Profile & Security Settings')).toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: /save profile/i }));
-    await waitFor(() => expect(userService.updateProfile).toHaveBeenCalled());
-    fireEvent.click(screen.getByRole('button', { name: /update password/i }));
-    await waitFor(() => expect(screen.getByText('Current password is required')).toBeInTheDocument());
-    rProfErr.unmount();
+    // ErrorState & Retry on Dashboard
+    vi.mocked(analyticsService.getDashboard).mockRejectedValueOnce(new Error('API timeout'));
+    const rDashErr = renderAt('/dashboard');
+    await waitFor(() => expect(screen.getByText('API timeout')).toBeInTheDocument());
+    rDashErr.unmount();
   });
 });

@@ -1,23 +1,18 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
 import { AlertTriangle, CheckCircle2, Edit2, PiggyBank, Plus, Trash2 } from 'lucide-react';
 import { budgetService, categoryService } from '../services/financeService';
 import { Budget, Category } from '../types';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../hooks/useAuth';
 import { useNotifications } from '../context/NotificationContext';
 import { formatCurrency, getCurrentMonthKey } from '../utils/formatters';
-import { Button } from '../components/common/Button';
-import { Modal } from '../components/common/Modal';
-import { EmptyState } from '../components/common/EmptyState';
+import { Button } from '../components/ui/Button';
+import { Modal } from '../components/ui/Modal';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { EmptyState } from '../components/ui/EmptyState';
+import { ErrorState } from '../components/ui/ErrorState';
+import { Loader } from '../components/ui/Loader';
+import { BudgetForm, BudgetFormValues } from '../components/forms/BudgetForm';
 import { getApiErrorMessage } from '../services/api';
-
-interface BudgetFormValues {
-  name: string;
-  month: string;
-  category: string;
-  limit: number;
-  alertThreshold: number;
-}
 
 export const BudgetsPage: React.FC = () => {
   const { user } = useAuth();
@@ -28,19 +23,15 @@ export const BudgetsPage: React.FC = () => {
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingBudget, setEditingBudget] = useState<Budget | null>(null);
-
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors, isSubmitting },
-  } = useForm<BudgetFormValues>();
+  const [deletingBudget, setDeletingBudget] = useState<Budget | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
+    setError('');
     try {
       const [budgetList, cats] = await Promise.all([
         budgetService.list(month || undefined),
@@ -49,7 +40,9 @@ export const BudgetsPage: React.FC = () => {
       setBudgets(budgetList);
       setCategories(cats);
     } catch (err) {
-      pushToast(getApiErrorMessage(err, 'Failed to load budgets'), 'error');
+      const msg = getApiErrorMessage(err, 'Failed to load budgets');
+      setError(msg);
+      pushToast(msg, 'error');
     } finally {
       setLoading(false);
     }
@@ -61,25 +54,11 @@ export const BudgetsPage: React.FC = () => {
 
   const openCreateModal = () => {
     setEditingBudget(null);
-    reset({
-      name: 'Monthly Budget',
-      month: month || getCurrentMonthKey(),
-      category: 'Overall',
-      limit: 1000,
-      alertThreshold: 80,
-    });
     setIsModalOpen(true);
   };
 
   const openEditModal = (b: Budget) => {
     setEditingBudget(b);
-    reset({
-      name: b.name,
-      month: b.month,
-      category: b.category,
-      limit: b.limit,
-      alertThreshold: b.alertThreshold,
-    });
     setIsModalOpen(true);
   };
 
@@ -107,10 +86,12 @@ export const BudgetsPage: React.FC = () => {
     }
   };
 
-  const handleDelete = async (id: string) => {
+  const confirmDelete = async () => {
+    if (!deletingBudget) return;
     try {
-      await budgetService.remove(id);
+      await budgetService.remove(deletingBudget._id);
       pushToast('Budget deleted', 'info');
+      setDeletingBudget(null);
       await loadData();
     } catch (err) {
       pushToast(getApiErrorMessage(err, 'Failed to delete budget'), 'error');
@@ -163,12 +144,10 @@ export const BudgetsPage: React.FC = () => {
         </div>
       )}
 
-      {loading ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {[1, 2].map((i) => (
-            <div key={i} className="glass-card h-44 animate-pulse bg-slate-200/50 dark:bg-slate-800/50" />
-          ))}
-        </div>
+      {error ? (
+        <ErrorState message={error} onRetry={loadData} />
+      ) : loading ? (
+        <Loader label="Loading budgets..." />
       ) : budgets.length === 0 ? (
         <EmptyState
           icon={PiggyBank}
@@ -230,7 +209,7 @@ export const BudgetsPage: React.FC = () => {
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleDelete(b._id)}
+                      onClick={() => setDeletingBudget(b)}
                       aria-label={`Delete ${b.name}`}
                       className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50"
                     >
@@ -287,98 +266,25 @@ export const BudgetsPage: React.FC = () => {
         onClose={() => setIsModalOpen(false)}
         title={editingBudget ? 'Edit Budget' : 'Create Monthly Budget'}
       >
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <div>
-            <label htmlFor="bud-name" className="mb-1 block text-sm font-medium">
-              Budget Name
-            </label>
-            <input
-              id="bud-name"
-              type="text"
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
-              {...register('name', { required: 'Budget name is required' })}
-            />
-            {errors.name && <p className="mt-1 text-xs text-rose-600">{errors.name.message}</p>}
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="bud-month" className="mb-1 block text-sm font-medium">
-                Month
-              </label>
-              <input
-                id="bud-month"
-                type="month"
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
-                {...register('month', { required: 'Month is required' })}
-              />
-            </div>
-
-            <div>
-              <label htmlFor="bud-category" className="mb-1 block text-sm font-medium">
-                Category
-              </label>
-              <select
-                id="bud-category"
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
-                {...register('category')}
-              >
-                <option value="Overall">Overall (All Categories)</option>
-                {categories.map((c) => (
-                  <option key={c._id} value={c.name}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="bud-limit" className="mb-1 block text-sm font-medium">
-                Spending Limit
-              </label>
-              <input
-                id="bud-limit"
-                type="number"
-                step="1"
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
-                {...register('limit', {
-                  required: 'Limit is required',
-                  min: { value: 1, message: 'Must be at least 1' },
-                })}
-              />
-              {errors.limit && <p className="mt-1 text-xs text-rose-600">{errors.limit.message}</p>}
-            </div>
-
-            <div>
-              <label htmlFor="bud-threshold" className="mb-1 block text-sm font-medium">
-                Alert Threshold (%)
-              </label>
-              <input
-                id="bud-threshold"
-                type="number"
-                min="10"
-                max="100"
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
-                {...register('alertThreshold', {
-                  min: { value: 10, message: 'Min 10%' },
-                  max: { value: 100, message: 'Max 100%' },
-                })}
-              />
-            </div>
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" onClick={() => setIsModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" isLoading={isSubmitting}>
-              {editingBudget ? 'Save Budget' : 'Create Budget'}
-            </Button>
-          </div>
-        </form>
+        <BudgetForm
+          initialData={editingBudget}
+          defaultMonth={month}
+          categories={categories}
+          onSubmit={onSubmit}
+          onCancel={() => setIsModalOpen(false)}
+        />
       </Modal>
+
+      <ConfirmDialog
+        isOpen={Boolean(deletingBudget)}
+        title="Delete Budget"
+        message={`Are you sure you want to delete "${deletingBudget?.name}"?`}
+        confirmLabel="Delete"
+        onConfirm={confirmDelete}
+        onCancel={() => setDeletingBudget(null)}
+      />
     </div>
   );
 };
+
+export default BudgetsPage;

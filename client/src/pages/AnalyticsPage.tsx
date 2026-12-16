@@ -1,17 +1,22 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Download } from 'lucide-react';
-import { analyticsService } from '../services/financeService';
-import { CategoryAnalyticsItem, MonthlyAnalyticsPoint } from '../types';
-import { useAuth } from '../context/AuthContext';
+import { analyticsService, budgetService } from '../services/financeService';
+import { Budget, CategoryAnalyticsItem, MonthlyAnalyticsPoint } from '../types';
+import { useAuth } from '../hooks/useAuth';
 import { useNotifications } from '../context/NotificationContext';
 import { exportRowsToCsv, formatCurrency, formatMonthLabel, getCurrentMonthKey } from '../utils/formatters';
 import {
-  CategoryBreakdownPieChart,
-  CategoryDoughnutChartJs,
-  IncomeExpenseBarChart,
-  SavingsTrendLineChart,
-} from '../components/analytics/Charts';
-import { Button } from '../components/common/Button';
+  BudgetUsageChart,
+  CashFlowTrendChart,
+  CategoryPieChart,
+  IncomeVsExpenseChart,
+  MonthlyExpensesBarChart,
+  MonthlyIncomeBarChart,
+} from '../components/charts/FinanceCharts';
+import { Button } from '../components/ui/Button';
+import { Card } from '../components/ui/Card';
+import { ErrorState } from '../components/ui/ErrorState';
+import { Loader } from '../components/ui/Loader';
 import { getApiErrorMessage } from '../services/api';
 
 export const AnalyticsPage: React.FC = () => {
@@ -23,21 +28,26 @@ export const AnalyticsPage: React.FC = () => {
   const [selectedMonth, setSelectedMonth] = useState(getCurrentMonthKey());
   const [monthly, setMonthly] = useState<MonthlyAnalyticsPoint[]>([]);
   const [expenseCats, setExpenseCats] = useState<CategoryAnalyticsItem[]>([]);
-  const [incomeCats, setIncomeCats] = useState<CategoryAnalyticsItem[]>([]);
+  const [budgets, setBudgets] = useState<Budget[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   const loadAnalytics = useCallback(async () => {
     setLoading(true);
+    setError('');
     try {
-      const [mData, cData] = await Promise.all([
+      const [mData, cData, bData] = await Promise.all([
         analyticsService.getMonthly(monthsCount),
         analyticsService.getCategories(selectedMonth || undefined),
+        budgetService.list(selectedMonth || undefined),
       ]);
       setMonthly(mData);
       setExpenseCats(cData.expenseCategories);
-      setIncomeCats(cData.incomeCategories);
+      setBudgets(bData);
     } catch (err) {
-      pushToast(getApiErrorMessage(err, 'Failed to load analytics'), 'error');
+      const msg = getApiErrorMessage(err, 'Failed to load analytics');
+      setError(msg);
+      pushToast(msg, 'error');
     } finally {
       setLoading(false);
     }
@@ -63,7 +73,7 @@ export const AnalyticsPage: React.FC = () => {
             Financial Analytics &amp; Reports
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Monthly trends, category distributions, and savings velocity across time.
+            Recharts visualizations of monthly income, expenses, budgets, categories, and cashflow.
           </p>
         </div>
 
@@ -94,42 +104,36 @@ export const AnalyticsPage: React.FC = () => {
         </div>
       </div>
 
-      {loading ? (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="glass-card h-80 animate-pulse bg-slate-200/50 dark:bg-slate-800/50" />
-          ))}
-        </div>
+      {error ? (
+        <ErrorState message={error} onRetry={loadAnalytics} />
+      ) : loading ? (
+        <Loader label="Generating analytics..." />
       ) : (
         <>
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <div className="glass-card p-6">
-              <h2 className="mb-4 text-base font-semibold text-slate-900 dark:text-white">
-                Income vs Expenses (Bar Chart)
-              </h2>
-              <IncomeExpenseBarChart data={monthly} currency={currency} />
-            </div>
+            <Card title="Income vs Expenses">
+              <IncomeVsExpenseChart data={monthly} currency={currency} />
+            </Card>
 
-            <div className="glass-card p-6">
-              <h2 className="mb-4 text-base font-semibold text-slate-900 dark:text-white">
-                Net Savings &amp; Expense Trend (Line Chart)
-              </h2>
-              <SavingsTrendLineChart data={monthly} currency={currency} />
-            </div>
+            <Card title="Cash Flow Trend">
+              <CashFlowTrendChart data={monthly} currency={currency} />
+            </Card>
 
-            <div className="glass-card p-6">
-              <h2 className="mb-4 text-base font-semibold text-slate-900 dark:text-white">
-                Expense Categories (Pie Chart)
-              </h2>
-              <CategoryBreakdownPieChart data={expenseCats} currency={currency} />
-            </div>
+            <Card title="Monthly Income">
+              <MonthlyIncomeBarChart data={monthly} currency={currency} />
+            </Card>
 
-            <div className="glass-card p-6">
-              <h2 className="mb-4 text-base font-semibold text-slate-900 dark:text-white">
-                Income Sources (Chart.js Doughnut)
-              </h2>
-              <CategoryDoughnutChartJs data={incomeCats} />
-            </div>
+            <Card title="Monthly Expenses">
+              <MonthlyExpensesBarChart data={monthly} currency={currency} />
+            </Card>
+
+            <Card title="Expense Category Pie Chart">
+              <CategoryPieChart data={expenseCats} currency={currency} />
+            </Card>
+
+            <Card title="Budget Usage">
+              <BudgetUsageChart budgets={budgets} currency={currency} />
+            </Card>
           </div>
 
           <div className="glass-card overflow-hidden">
@@ -178,3 +182,5 @@ export const AnalyticsPage: React.FC = () => {
     </div>
   );
 };
+
+export default AnalyticsPage;

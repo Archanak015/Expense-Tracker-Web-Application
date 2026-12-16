@@ -16,3 +16,5 @@ export const NotFoundPage: React.FC = () => (
     </Link>
   </div>
 );
+
+export default NotFoundPage;

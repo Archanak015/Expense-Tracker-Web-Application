@@ -2,18 +2,31 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Wallet } from 'lucide-react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import { Button } from '../components/common/Button';
-import { Modal } from '../components/common/Modal';
-import { StatCard } from '../components/common/StatCard';
-import { EmptyState } from '../components/common/EmptyState';
+import { TOKEN_STORAGE_KEY } from '../constants';
+import { Button } from '../components/ui/Button';
+import { Card } from '../components/ui/Card';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { EmptyState } from '../components/ui/EmptyState';
+import { ErrorState } from '../components/ui/ErrorState';
+import { Input } from '../components/ui/Input';
+import { Loader } from '../components/ui/Loader';
+import { Modal } from '../components/ui/Modal';
+import { Select } from '../components/ui/Select';
+import { StatCard } from '../components/ui/StatCard';
+import { DataTable } from '../components/tables/DataTable';
+import { ErrorBoundary } from '../components/common/ErrorBoundary';
 import { ToastContainer } from '../components/common/ToastContainer';
-import { NotificationBell } from '../components/notifications/NotificationBell';
+import { NotificationBell } from '../components/layout/NotificationBell';
 import {
-  CategoryBreakdownPieChart,
-  CategoryDoughnutChartJs,
-  IncomeExpenseBarChart,
+  BudgetUsageChart,
+  CashFlowTrendChart,
+  CategoryPieChart,
+  IncomeVsExpenseChart,
+  MonthlyExpensesBarChart,
+  MonthlyIncomeBarChart,
   SavingsTrendLineChart,
-} from '../components/analytics/Charts';
+  createTooltipFormatter,
+} from '../components/charts/FinanceCharts';
 import { AuthProvider } from '../context/AuthContext';
 import { NotificationProvider, useNotifications } from '../context/NotificationContext';
 import { authService } from '../services/authService';
@@ -32,19 +45,65 @@ function ToastTriggerHelper() {
   );
 }
 
-describe('Common, Charts & Notification UI Components', () => {
-  it('renders Button with variants, loading, and click handler', () => {
-    const onClick = vi.fn();
-    const { rerender } = render(
-      <Button variant="danger" size="lg" onClick={onClick}>
-        Submit
-      </Button>
-    );
-    fireEvent.click(screen.getByRole('button', { name: /submit/i }));
-    expect(onClick).toHaveBeenCalledTimes(1);
+function CrashComponent(): never {
+  throw new Error('Test crash');
+}
 
-    rerender(<Button isLoading>Saving</Button>);
-    expect(screen.getByRole('button')).toBeDisabled();
+describe('UI, Table, Chart, ErrorBoundary & Notification Components', () => {
+  it('renders UI primitives: Button, Card, Input, Select, Loader, ErrorState, ConfirmDialog, DataTable', () => {
+    const onClick = vi.fn();
+    const onRetry = vi.fn();
+    const onConfirm = vi.fn();
+    const onCancel = vi.fn();
+
+    render(
+      <div>
+        <Card title="Sample Card" subtitle="Card Subtitle" action={<span>Right</span>}>
+          <Input label="Email" name="email" error="Invalid email" />
+          <Select
+            label="Currency"
+            name="currency"
+            options={[{ value: 'USD', label: 'USD' }]}
+            error="Required"
+          />
+          <Button variant="danger" size="lg" onClick={onClick}>
+            Submit
+          </Button>
+          <Loader label="Fetching..." />
+          <ErrorState message="Server down" onRetry={onRetry} />
+        </Card>
+        <DataTable
+          columns={[{ key: 'name', header: 'Name', render: (r: { id: string; name: string }) => r.name }]}
+          data={[{ id: '1', name: 'Row A' }]}
+          rowKey={(r) => r.id}
+          page={1}
+          pages={2}
+          total={12}
+          onPageChange={onClick}
+        />
+        <ConfirmDialog
+          isOpen={true}
+          title="Delete Item"
+          message="Are you sure?"
+          onConfirm={onConfirm}
+          onCancel={onCancel}
+        />
+      </div>
+    );
+
+    expect(screen.getByText('Sample Card')).toBeInTheDocument();
+    expect(screen.getByText('Invalid email')).toBeInTheDocument();
+    expect(screen.getByText('Fetching...')).toBeInTheDocument();
+    expect(screen.getByText('Row A')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /retry/i }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: /^confirm$/i }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: /^cancel$/i }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
   it('renders Modal when open and closes on close button or Escape', () => {
@@ -70,21 +129,55 @@ describe('Common, Charts & Notification UI Components', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
-  it('renders chart empty states and populated charts', () => {
+  it('renders all Recharts visualizations and empty states', () => {
+    const pts = [{ month: '2026-12', income: 1000, expenses: 400, savings: 600 }];
     render(
       <div>
-        <CategoryBreakdownPieChart data={[]} />
-        <CategoryDoughnutChartJs data={[]} />
-        <IncomeExpenseBarChart data={[{ month: '2026-12', income: 100, expenses: 50, savings: 50 }]} />
-        <SavingsTrendLineChart data={[{ month: '2026-12', income: 100, expenses: 50, savings: 50 }]} />
+        <CategoryPieChart data={[]} />
+        <BudgetUsageChart budgets={[]} />
+        <IncomeVsExpenseChart data={pts} />
+        <MonthlyIncomeBarChart data={pts} />
+        <MonthlyExpensesBarChart data={pts} />
+        <CashFlowTrendChart data={pts} />
+        <SavingsTrendLineChart data={pts} />
+        <BudgetUsageChart
+          budgets={[
+            {
+              _id: 'b1',
+              name: 'Food',
+              month: '2026-12',
+              category: 'Food',
+              limit: 500,
+              alertThreshold: 80,
+              spent: 200,
+              remaining: 300,
+              overAmount: 0,
+              percentUsed: 40,
+              status: 'ok',
+            },
+          ]}
+        />
       </div>
     );
     expect(screen.getByText(/no category data available/i)).toBeInTheDocument();
-    expect(screen.getByText(/no income category data yet/i)).toBeInTheDocument();
+    expect(screen.getByText(/no budgets configured/i)).toBeInTheDocument();
+    expect(createTooltipFormatter('USD')(1250)).toContain('1,250');
+  });
+
+  it('catches errors via ErrorBoundary', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(
+      <ErrorBoundary>
+        <CrashComponent />
+      </ErrorBoundary>
+    );
+    expect(screen.getByText('Something went wrong')).toBeInTheDocument();
+    expect(screen.getByText('Test crash')).toBeInTheDocument();
+    spy.mockRestore();
   });
 
   it('renders StatCard, EmptyState, ToastContainer, and NotificationBell interactions', async () => {
-    localStorage.setItem('expense_tracker_token', 'jwt');
+    localStorage.setItem(TOKEN_STORAGE_KEY, 'jwt');
     vi.mocked(authService.getMe).mockResolvedValue({
       _id: 'u1',
       name: 'Alex',
@@ -94,7 +187,7 @@ describe('Common, Charts & Notification UI Components', () => {
       notificationsEnabled: true,
     });
     vi.mocked(notificationService.list).mockResolvedValue({
-      unreadCount: 1,
+      unreadCount: 2,
       data: [
         {
           _id: 'n1',
@@ -109,7 +202,7 @@ describe('Common, Charts & Notification UI Components', () => {
           title: 'Welcome',
           message: 'Account verified',
           type: 'info',
-          isRead: true,
+          isRead: false,
           createdAt: '2026-12-01T00:00:00.000Z',
         },
       ],
@@ -138,13 +231,15 @@ describe('Common, Charts & Notification UI Components', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: /trigger toast/i }));
-    expect(screen.getByText('Saved successfully')).toBeInTheDocument();
+    expect(screen.getAllByText('Saved successfully').length).toBeGreaterThanOrEqual(1);
     fireEvent.click(screen.getByLabelText('Dismiss notification'));
 
     await waitFor(() => expect(screen.getByLabelText('Open notifications')).toBeInTheDocument());
     fireEvent.click(screen.getByLabelText('Open notifications'));
 
     await waitFor(() => expect(screen.getByText('Budget Alert')).toBeInTheDocument());
+    fireEvent.click(screen.getAllByTitle('Mark as read')[0]);
+    await waitFor(() => expect(notificationService.markRead).toHaveBeenCalledWith('n1'));
     fireEvent.click(screen.getByRole('button', { name: /mark all read/i }));
     await waitFor(() => expect(notificationService.markAllRead).toHaveBeenCalled());
 

@@ -4,7 +4,8 @@ import { Link } from 'react-router-dom';
 import { AuthLayout } from '../layouts/AuthLayout';
 import { authService } from '../services/authService';
 import { getApiErrorMessage } from '../services/api';
-import { Button } from '../components/common/Button';
+import { emailValidation } from '../utils/validators';
+import { Button } from '../components/ui/Button';
 
 export const ForgotPasswordPage: React.FC = () => {
   const [statusMessage, setStatusMessage] = useState('');
@@ -72,10 +73,7 @@ export const ForgotPasswordPage: React.FC = () => {
             type="email"
             placeholder="alex@company.com"
             className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800"
-            {...register('email', {
-              required: 'Email is required',
-              pattern: { value: /^\S+@\S+\.\S+$/, message: 'Enter a valid email address' },
-            })}
+            {...register('email', emailValidation)}
           />
           {errors.email && <p className="mt-1 text-xs text-rose-600">{errors.email.message}</p>}
         </div>
@@ -94,3 +92,5 @@ export const ForgotPasswordPage: React.FC = () => {
     </AuthLayout>
   );
 };
+
+export default ForgotPasswordPage;

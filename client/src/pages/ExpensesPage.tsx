@@ -1,25 +1,20 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { CreditCard, Download, Edit2, Plus, Search, Trash2 } from 'lucide-react';
 import { categoryService, expenseService } from '../services/financeService';
 import { Category, Expense } from '../types';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../hooks/useAuth';
 import { useNotifications } from '../context/NotificationContext';
 import { useDebounce } from '../hooks/useDebounce';
 import { exportRowsToCsv, formatCurrency, formatDate } from '../utils/formatters';
-import { Button } from '../components/common/Button';
-import { Modal } from '../components/common/Modal';
-import { EmptyState } from '../components/common/EmptyState';
+import { Button } from '../components/ui/Button';
+import { Modal } from '../components/ui/Modal';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { EmptyState } from '../components/ui/EmptyState';
+import { ErrorState } from '../components/ui/ErrorState';
+import { Loader } from '../components/ui/Loader';
+import { DataTable, TableColumn } from '../components/tables/DataTable';
+import { ExpenseForm, ExpenseFormValues } from '../components/forms/ExpenseForm';
 import { getApiErrorMessage } from '../services/api';
-
-interface ExpenseFormValues {
-  title: string;
-  amount: number;
-  category: string;
-  paymentMethod: Expense['paymentMethod'];
-  date: string;
-  notes: string;
-}
 
 export const ExpensesPage: React.FC = () => {
   const { user } = useAuth();
@@ -28,10 +23,12 @@ export const ExpensesPage: React.FC = () => {
 
   const [items, setItems] = useState<Expense[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [total, setTotal] = useState(0);
   const [totalAmount, setTotalAmount] = useState(0);
   const [page, setPage] = useState(1);
   const [pages, setPages] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 300);
@@ -42,16 +39,11 @@ export const ExpensesPage: React.FC = () => {
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<Expense | null>(null);
-
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors, isSubmitting },
-  } = useForm<ExpenseFormValues>();
+  const [deletingItem, setDeletingItem] = useState<Expense | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
+    setError('');
     try {
       const [res, cats] = await Promise.all([
         expenseService.list({
@@ -66,11 +58,14 @@ export const ExpensesPage: React.FC = () => {
         categoryService.list('expense'),
       ]);
       setItems(res.data);
+      setTotal(res.total);
       setTotalAmount(res.totalAmount);
       setPages(res.pages);
       setCategories(cats);
     } catch (err) {
-      pushToast(getApiErrorMessage(err, 'Failed to load expenses'), 'error');
+      const msg = getApiErrorMessage(err, 'Failed to load expenses');
+      setError(msg);
+      pushToast(msg, 'error');
     } finally {
       setLoading(false);
     }
@@ -82,29 +77,13 @@ export const ExpensesPage: React.FC = () => {
 
   const openCreateModal = () => {
     setEditingItem(null);
-    reset({
-      title: '',
-      amount: 0,
-      category: categories[0]?.name || 'Food & Dining',
-      paymentMethod: 'Card',
-      date: new Date().toISOString().slice(0, 10),
-      notes: '',
-    });
     setIsModalOpen(true);
   };
 
-  const openEditModal = (item: Expense) => {
+  const openEditModal = useCallback((item: Expense) => {
     setEditingItem(item);
-    reset({
-      title: item.title,
-      amount: item.amount,
-      category: item.category,
-      paymentMethod: item.paymentMethod,
-      date: item.date.slice(0, 10),
-      notes: item.notes || '',
-    });
     setIsModalOpen(true);
-  };
+  }, []);
 
   const onSubmit = async (values: ExpenseFormValues) => {
     try {
@@ -135,10 +114,12 @@ export const ExpensesPage: React.FC = () => {
     }
   };
 
-  const handleDelete = async (id: string) => {
+  const confirmDelete = async () => {
+    if (!deletingItem) return;
     try {
-      await expenseService.remove(id);
+      await expenseService.remove(deletingItem._id);
       pushToast('Expense deleted', 'info');
+      setDeletingItem(null);
       await loadData();
     } catch (err) {
       pushToast(getApiErrorMessage(err, 'Failed to delete expense'), 'error');
@@ -159,6 +140,76 @@ export const ExpensesPage: React.FC = () => {
       ])
     );
   };
+
+  const columns: TableColumn<Expense>[] = useMemo(
+    () => [
+      {
+        key: 'title',
+        header: 'Title',
+        render: (item) => (
+          <div>
+            <span className="font-medium text-slate-900 dark:text-white">{item.title}</span>
+            {item.notes && <p className="text-xs text-slate-500">{item.notes}</p>}
+          </div>
+        ),
+      },
+      {
+        key: 'category',
+        header: 'Category',
+        render: (item) => (
+          <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+            {item.category}
+          </span>
+        ),
+      },
+      {
+        key: 'paymentMethod',
+        header: 'Method',
+        render: (item) => <span className="text-slate-500">{item.paymentMethod}</span>,
+      },
+      {
+        key: 'date',
+        header: 'Date',
+        render: (item) => <span className="text-slate-500">{formatDate(item.date)}</span>,
+      },
+      {
+        key: 'amount',
+        header: 'Amount',
+        align: 'right',
+        render: (item) => (
+          <span className="font-semibold text-rose-600">
+            -{formatCurrency(item.amount, currency)}
+          </span>
+        ),
+      },
+      {
+        key: 'actions',
+        header: 'Actions',
+        align: 'right',
+        render: (item) => (
+          <div className="inline-flex gap-1">
+            <button
+              type="button"
+              onClick={() => openEditModal(item)}
+              aria-label={`Edit ${item.title}`}
+              className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-indigo-600 dark:hover:bg-slate-800"
+            >
+              <Edit2 className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setDeletingItem(item)}
+              aria-label={`Delete ${item.title}`}
+              className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </div>
+        ),
+      },
+    ],
+    [currency, openEditModal]
+  );
 
   return (
     <div className="space-y-6">
@@ -256,9 +307,10 @@ export const ExpensesPage: React.FC = () => {
         </select>
       </div>
 
-      {/* Table */}
-      {loading ? (
-        <div className="glass-card h-64 animate-pulse bg-slate-200/50 dark:bg-slate-800/50" />
+      {error ? (
+        <ErrorState message={error} onRetry={loadData} />
+      ) : loading ? (
+        <Loader label="Loading expenses..." />
       ) : items.length === 0 ? (
         <EmptyState
           icon={CreditCard}
@@ -272,90 +324,15 @@ export const ExpensesPage: React.FC = () => {
           }
         />
       ) : (
-        <div className="glass-card overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500 dark:border-slate-800 dark:bg-slate-800/60">
-                <tr>
-                  <th className="px-4 py-3">Title</th>
-                  <th className="px-4 py-3">Category</th>
-                  <th className="px-4 py-3">Method</th>
-                  <th className="px-4 py-3">Date</th>
-                  <th className="px-4 py-3 text-right">Amount</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {items.map((item) => (
-                  <tr key={item._id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                    <td className="px-4 py-3 font-medium text-slate-900 dark:text-white">
-                      {item.title}
-                      {item.notes && (
-                        <p className="text-xs font-normal text-slate-500">{item.notes}</p>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
-                        {item.category}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-slate-500">{item.paymentMethod}</td>
-                    <td className="px-4 py-3 text-slate-500">{formatDate(item.date)}</td>
-                    <td className="px-4 py-3 text-right font-semibold text-rose-600">
-                      -{formatCurrency(item.amount, currency)}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="inline-flex gap-1">
-                        <button
-                          type="button"
-                          onClick={() => openEditModal(item)}
-                          aria-label={`Edit ${item.title}`}
-                          className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-indigo-600 dark:hover:bg-slate-800"
-                        >
-                          <Edit2 className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(item._id)}
-                          aria-label={`Delete ${item.title}`}
-                          className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {pages > 1 && (
-            <div className="flex items-center justify-between border-t border-slate-100 px-4 py-3 dark:border-slate-800">
-              <span className="text-xs text-slate-500">
-                Page {page} of {pages}
-              </span>
-              <div className="flex gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page <= 1}
-                  onClick={() => setPage((p) => p - 1)}
-                >
-                  Previous
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page >= pages}
-                  onClick={() => setPage((p) => p + 1)}
-                >
-                  Next
-                </Button>
-              </div>
-            </div>
-          )}
-        </div>
+        <DataTable
+          columns={columns}
+          data={items}
+          rowKey={(item) => item._id}
+          page={page}
+          pages={pages}
+          total={total}
+          onPageChange={setPage}
+        />
       )}
 
       <Modal
@@ -363,113 +340,24 @@ export const ExpensesPage: React.FC = () => {
         onClose={() => setIsModalOpen(false)}
         title={editingItem ? 'Edit Expense' : 'Add Expense'}
       >
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <div>
-            <label htmlFor="exp-title" className="mb-1 block text-sm font-medium">
-              Title
-            </label>
-            <input
-              id="exp-title"
-              type="text"
-              placeholder="Grocery Market"
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
-              {...register('title', { required: 'Title is required' })}
-            />
-            {errors.title && <p className="mt-1 text-xs text-rose-600">{errors.title.message}</p>}
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="exp-amount" className="mb-1 block text-sm font-medium">
-                Amount
-              </label>
-              <input
-                id="exp-amount"
-                type="number"
-                step="0.01"
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
-                {...register('amount', {
-                  required: 'Amount is required',
-                  min: { value: 0.01, message: 'Must be greater than 0' },
-                })}
-              />
-              {errors.amount && (
-                <p className="mt-1 text-xs text-rose-600">{errors.amount.message}</p>
-              )}
-            </div>
-
-            <div>
-              <label htmlFor="exp-category" className="mb-1 block text-sm font-medium">
-                Category
-              </label>
-              <select
-                id="exp-category"
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
-                {...register('category', { required: true })}
-              >
-                {(categories.length ? categories : [{ _id: '1', name: 'Food & Dining' }]).map((c) => (
-                  <option key={c._id} value={c.name}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="exp-method" className="mb-1 block text-sm font-medium">
-                Payment Method
-              </label>
-              <select
-                id="exp-method"
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
-                {...register('paymentMethod')}
-              >
-                <option value="Card">Card</option>
-                <option value="Cash">Cash</option>
-                <option value="Bank Transfer">Bank Transfer</option>
-                <option value="UPI">UPI</option>
-                <option value="Wallet">Wallet</option>
-                <option value="Other">Other</option>
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="exp-date" className="mb-1 block text-sm font-medium">
-                Date
-              </label>
-              <input
-                id="exp-date"
-                type="date"
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
-                {...register('date', { required: 'Date is required' })}
-              />
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="exp-notes" className="mb-1 block text-sm font-medium">
-              Notes
-            </label>
-            <textarea
-              id="exp-notes"
-              rows={2}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
-              {...register('notes')}
-            />
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" onClick={() => setIsModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" isLoading={isSubmitting}>
-              {editingItem ? 'Save Changes' : 'Add Expense'}
-            </Button>
-          </div>
-        </form>
+        <ExpenseForm
+          initialData={editingItem}
+          categories={categories}
+          onSubmit={onSubmit}
+          onCancel={() => setIsModalOpen(false)}
+        />
       </Modal>
+
+      <ConfirmDialog
+        isOpen={Boolean(deletingItem)}
+        title="Delete Expense"
+        message={`Are you sure you want to delete "${deletingItem?.title}"? This action cannot be undone.`}
+        confirmLabel="Delete"
+        onConfirm={confirmDelete}
+        onCancel={() => setDeletingItem(null)}
+      />
     </div>
   );
 };
+
+export default ExpensesPage;
