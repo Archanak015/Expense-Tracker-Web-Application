@@ -1,0 +1,163 @@
+import { apiClient } from './api';
+import {
+  Budget,
+  Category,
+  CategoryAnalyticsItem,
+  DashboardData,
+  Expense,
+  Income,
+  MonthlyAnalyticsPoint,
+  NotificationItem,
+  PaginatedResponse,
+  User,
+} from '../types';
+
+export interface TransactionQueryParams {
+  search?: string;
+  category?: string;
+  month?: string;
+  startDate?: string;
+  endDate?: string;
+  sort?: 'latest' | 'oldest' | 'highest' | 'lowest';
+  page?: number;
+  limit?: number;
+}
+
+export const userService = {
+  async getProfile(): Promise<User> {
+    const { data } = await apiClient.get<{ success: boolean; data: { user: User } }>('/users/profile');
+    return data.data.user;
+  },
+  async updateProfile(payload: Partial<User>): Promise<User> {
+    const { data } = await apiClient.put<{ success: boolean; data: { user: User } }>('/users/profile', payload);
+    return data.data.user;
+  },
+  async changePassword(payload: { currentPassword: string; newPassword: string }): Promise<string> {
+    const { data } = await apiClient.put<{ success: boolean; message: string }>('/users/change-password', payload);
+    return data.message;
+  },
+  async uploadAvatar(file: File): Promise<User> {
+    const formData = new FormData();
+    formData.append('avatar', file);
+    const { data } = await apiClient.post<{ success: boolean; data: { user: User } }>('/users/avatar', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return data.data.user;
+  },
+};
+
+export const incomeService = {
+  async list(params: TransactionQueryParams = {}): Promise<PaginatedResponse<Income>> {
+    const { data } = await apiClient.get<PaginatedResponse<Income>>('/income', { params });
+    return data;
+  },
+  async create(payload: Omit<Income, '_id' | 'user' | 'createdAt'>): Promise<Income> {
+    const { data } = await apiClient.post<{ success: boolean; data: Income }>('/income', payload);
+    return data.data;
+  },
+  async update(id: string, payload: Partial<Income>): Promise<Income> {
+    const { data } = await apiClient.put<{ success: boolean; data: Income }>(`/income/${id}`, payload);
+    return data.data;
+  },
+  async remove(id: string): Promise<void> {
+    await apiClient.delete(`/income/${id}`);
+  },
+};
+
+export const expenseService = {
+  async list(params: TransactionQueryParams = {}): Promise<PaginatedResponse<Expense>> {
+    const { data } = await apiClient.get<PaginatedResponse<Expense>>('/expenses', { params });
+    return data;
+  },
+  async create(payload: Omit<Expense, '_id' | 'user' | 'createdAt'>): Promise<{ expense: Expense; alerts: NotificationItem[] }> {
+    const { data } = await apiClient.post<{ success: boolean; data: Expense; alerts: NotificationItem[] }>('/expenses', payload);
+    return { expense: data.data, alerts: data.alerts || [] };
+  },
+  async update(id: string, payload: Partial<Expense>): Promise<{ expense: Expense; alerts: NotificationItem[] }> {
+    const { data } = await apiClient.put<{ success: boolean; data: Expense; alerts: NotificationItem[] }>(`/expenses/${id}`, payload);
+    return { expense: data.data, alerts: data.alerts || [] };
+  },
+  async remove(id: string): Promise<void> {
+    await apiClient.delete(`/expenses/${id}`);
+  },
+};
+
+export const budgetService = {
+  async list(month?: string): Promise<Budget[]> {
+    const { data } = await apiClient.get<{ success: boolean; data: Budget[] }>('/budgets', {
+      params: month ? { month } : {},
+    });
+    return data.data;
+  },
+  async create(payload: { name?: string; month: string; category: string; limit: number; alertThreshold?: number }): Promise<Budget> {
+    const { data } = await apiClient.post<{ success: boolean; data: Budget }>('/budgets', payload);
+    return data.data;
+  },
+  async update(id: string, payload: Partial<Budget>): Promise<Budget> {
+    const { data } = await apiClient.put<{ success: boolean; data: Budget }>(`/budgets/${id}`, payload);
+    return data.data;
+  },
+  async remove(id: string): Promise<void> {
+    await apiClient.delete(`/budgets/${id}`);
+  },
+};
+
+export const categoryService = {
+  async list(type?: 'income' | 'expense'): Promise<Category[]> {
+    const { data } = await apiClient.get<{ success: boolean; data: Category[] }>('/categories', {
+      params: type ? { type } : {},
+    });
+    return data.data;
+  },
+  async create(payload: { name: string; type: 'income' | 'expense'; icon?: string; color?: string }): Promise<Category> {
+    const { data } = await apiClient.post<{ success: boolean; data: Category }>('/categories', payload);
+    return data.data;
+  },
+  async remove(id: string): Promise<void> {
+    await apiClient.delete(`/categories/${id}`);
+  },
+};
+
+export const notificationService = {
+  async list(): Promise<{ unreadCount: number; data: NotificationItem[] }> {
+    const { data } = await apiClient.get<{ success: boolean; unreadCount: number; data: NotificationItem[] }>('/notifications');
+    return { unreadCount: data.unreadCount, data: data.data };
+  },
+  async markRead(id: string): Promise<void> {
+    await apiClient.put(`/notifications/${id}/read`);
+  },
+  async markAllRead(): Promise<void> {
+    await apiClient.put('/notifications/read-all');
+  },
+  async remove(id: string): Promise<void> {
+    await apiClient.delete(`/notifications/${id}`);
+  },
+};
+
+export const analyticsService = {
+  async getDashboard(month?: string): Promise<DashboardData> {
+    const { data } = await apiClient.get<{ success: boolean; data: DashboardData }>('/analytics/dashboard', {
+      params: month ? { month } : {},
+    });
+    return data.data;
+  },
+  async getMonthly(months = 6): Promise<MonthlyAnalyticsPoint[]> {
+    const { data } = await apiClient.get<{ success: boolean; data: MonthlyAnalyticsPoint[] }>('/analytics/monthly', {
+      params: { months },
+    });
+    return data.data;
+  },
+  async getCategories(month?: string): Promise<{
+    expenseCategories: CategoryAnalyticsItem[];
+    incomeCategories: CategoryAnalyticsItem[];
+  }> {
+    const { data } = await apiClient.get<{
+      success: boolean;
+      data: {
+        expenseCategories: CategoryAnalyticsItem[];
+        incomeCategories: CategoryAnalyticsItem[];
+      };
+    }>('/analytics/category', { params: month ? { month } : {} });
+    return data.data;
+  },
+};
