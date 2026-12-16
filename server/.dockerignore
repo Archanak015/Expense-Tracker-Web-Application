@@ -1,0 +1,15 @@
+node_modules
+npm-debug.log*
+coverage
+logs
+backups
+.env
+.env.*
+uploads/*
+!uploads/.gitkeep
+src/tests
+*.test.js
+.git
+.gitignore
+README.md
+Dockerfile*
