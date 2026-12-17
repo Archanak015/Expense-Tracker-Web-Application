@@ -1,0 +1,7 @@
+---
+kubectl_minor_version: "v1.34"
+helm_version: "v3.17.3"
+install_minikube: false
+kubernetes_packages:
+  - kubectl
+  - apt-transport-https

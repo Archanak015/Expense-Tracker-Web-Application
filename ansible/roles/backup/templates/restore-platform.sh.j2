@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+BACKUP_ROOT="{{ backups_dir }}"
+SNAPSHOT="${1:-}"
+
+if [ -z "${SNAPSHOT}" ]; then
+  SNAPSHOT="$(ls -1 "${BACKUP_ROOT}/mongodb" 2>/dev/null | sort -r | head -n 1 || true)"
+fi
+
+if [ -z "${SNAPSHOT}" ]; then
+  echo "No MongoDB snapshot found in ${BACKUP_ROOT}/mongodb" >&2
+  exit 1
+fi
+
+echo "Restoring MongoDB snapshot: ${SNAPSHOT}"
+mongorestore --uri="{{ vault_mongo_uri | default('mongodb://127.0.0.1:27017/' ~ mongodb_db_name) }}" --gzip --drop "${BACKUP_ROOT}/mongodb/${SNAPSHOT}"
+
+if [ -f "${BACKUP_ROOT}/config/${SNAPSHOT}/.env.bak" ]; then
+  cp "${BACKUP_ROOT}/config/${SNAPSHOT}/.env.bak" "{{ app_dir }}/.env"
+  chmod 0600 "{{ app_dir }}/.env"
+fi
+echo "Restore complete for snapshot: ${SNAPSHOT}"

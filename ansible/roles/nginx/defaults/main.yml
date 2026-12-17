@@ -1,0 +1,5 @@
+---
+nginx_site_name: expense-tracker
+nginx_rate_limit: "20r/s"
+nginx_rate_burst: 40
+nginx_client_max_body_size: "10M"

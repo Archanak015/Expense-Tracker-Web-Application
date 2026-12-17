@@ -1,0 +1,52 @@
+services:
+  prometheus:
+    image: prom/prometheus:v3.2.0
+    container_name: expensetracker-prometheus
+    restart: unless-stopped
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "{{ prometheus_port }}:9090"
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.0
+    container_name: expensetracker-alertmanager
+    restart: unless-stopped
+    volumes:
+      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    ports:
+      - "{{ alertmanager_port }}:9093"
+
+  node-exporter:
+    image: prom/node-exporter:v1.9.0
+    container_name: expensetracker-node-exporter
+    restart: unless-stopped
+    ports:
+      - "{{ node_exporter_port }}:9100"
+
+  loki:
+    image: grafana/loki:3.4.2
+    container_name: expensetracker-loki
+    restart: unless-stopped
+    command: -config.file=/etc/loki/loki-config.yml
+    volumes:
+      - ./loki/loki-config.yml:/etc/loki/loki-config.yml:ro
+    ports:
+      - "{{ loki_port }}:3100"
+
+  grafana:
+    image: grafana/grafana:11.5.2
+    container_name: expensetracker-grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: "{{ vault_grafana_admin_user | default('admin') }}"
+      GF_SECURITY_ADMIN_PASSWORD: "{{ vault_grafana_admin_password | default('admin123') }}"
+    volumes:
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "{{ grafana_port }}:3000"
+
+volumes:
+  prometheus_data:
+  grafana_data:

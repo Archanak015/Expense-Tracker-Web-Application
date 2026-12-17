@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+BACKUP_ROOT="{{ backups_dir }}"
+TIMESTAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+RETENTION_DAYS="{{ mongodb_backup_retention_days | default(14) }}"
+
+mkdir -p "${BACKUP_ROOT}/mongodb/${TIMESTAMP}" "${BACKUP_ROOT}/config/${TIMESTAMP}"
+
+if [ -x /usr/local/bin/mongo-backup.sh ]; then
+  /usr/local/bin/mongo-backup.sh
+fi
+
+if [ -f "{{ app_dir }}/.env" ]; then
+  cp "{{ app_dir }}/.env" "${BACKUP_ROOT}/config/${TIMESTAMP}/.env.bak"
+  chmod 0600 "${BACKUP_ROOT}/config/${TIMESTAMP}/.env.bak"
+fi
+
+if [ -d /etc/nginx/sites-available ]; then
+  tar -czf "${BACKUP_ROOT}/config/${TIMESTAMP}/nginx-conf.tar.gz" -C /etc/nginx sites-available
+fi
+
+find "${BACKUP_ROOT}/config" -mindepth 1 -maxdepth 1 -type d -mtime "+${RETENTION_DAYS}" -exec rm -rf {} +
+echo "Backup snapshot finished: ${TIMESTAMP}"

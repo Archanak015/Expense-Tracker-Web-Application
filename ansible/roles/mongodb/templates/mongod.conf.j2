@@ -1,0 +1,20 @@
+storage:
+  dbPath: {{ mongodb_data_dir }}
+  wiredTiger:
+    engineConfig:
+      cacheSizeGB: {{ mongodb_wiredtiger_cache_gb | default(1) }}
+
+systemLog:
+  destination: file
+  logAppend: true
+  path: {{ mongodb_log_file }}
+
+net:
+  port: {{ mongodb_port }}
+  bindIp: {{ mongodb_bind_ip | default('127.0.0.1') }}
+
+security:
+  authorization: enabled
+
+replication:
+  replSetName: "{{ mongodb_replica_set }}"

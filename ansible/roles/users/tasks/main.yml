@@ -1,0 +1,37 @@
+---
+- name: Ensure operational groups exist
+  ansible.builtin.group:
+    name: "{{ item }}"
+    state: present
+  loop:
+    - "{{ app_group | default('appops') }}"
+    - docker
+
+- name: Provision managed deployment and operations users
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    group: "{{ item.group }}"
+    groups: "{{ item.extra_groups | default([]) }}"
+    append: true
+    shell: /bin/bash
+    create_home: true
+    state: present
+  loop: "{{ managed_users }}"
+
+- name: Configure authorized SSH public keys when provided
+  ansible.posix.authorized_key:
+    user: "{{ item.name }}"
+    key: "{{ item.ssh_public_key }}"
+    state: present
+  loop: "{{ managed_users }}"
+  when: (item.ssh_public_key | default('') | length) > 0
+
+- name: Configure scoped sudoers permissions for deployment operations
+  ansible.builtin.copy:
+    dest: "/etc/sudoers.d/{{ app_group | default('appops') }}"
+    content: |
+      %{{ app_group | default('appops') }} ALL=(ALL) NOPASSWD: /usr/bin/docker, /usr/bin/systemctl reload nginx, /usr/bin/systemctl restart nginx
+    owner: root
+    group: root
+    mode: "0440"
+    validate: "/usr/sbin/visudo -cf %s"

@@ -1,0 +1,6 @@
+---
+- name: Restart Frontend Service
+  ansible.builtin.command:
+    cmd: docker compose up -d --force-recreate client
+    chdir: "{{ app_dir }}"
+  changed_when: true

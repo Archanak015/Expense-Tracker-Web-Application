@@ -1,0 +1,6 @@
+---
+- name: Restart Backend Service
+  ansible.builtin.command:
+    cmd: docker compose up -d --force-recreate server
+    chdir: "{{ app_dir }}"
+  changed_when: true

@@ -1,0 +1,8 @@
+---
+managed_users:
+  - name: "{{ app_user | default('deploy') }}"
+    group: "{{ app_group | default('appops') }}"
+    extra_groups:
+      - docker
+    sudo_nopasswd: false
+    ssh_public_key: ""

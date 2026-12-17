@@ -1,0 +1,7 @@
+---
+monitoring_dir: /opt/monitoring-stack
+prometheus_port: 9090
+grafana_port: 3000
+node_exporter_port: 9100
+alertmanager_port: 9093
+loki_port: 3100

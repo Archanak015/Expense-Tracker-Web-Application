@@ -1,0 +1,77 @@
+---
+- name: Ensure application directory exists with least-privilege permissions
+  ansible.builtin.file:
+    path: "{{ app_dir }}"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0750"
+
+- name: Record current git revision before update for rollback support
+  ansible.builtin.command:
+    cmd: git rev-parse --short HEAD
+    chdir: "{{ app_dir }}"
+  register: prev_git_rev
+  changed_when: false
+  failed_when: false
+
+- name: Persist previous release revision marker when present
+  ansible.builtin.copy:
+    dest: "{{ app_dir }}/.previous_release"
+    content: "{{ prev_git_rev.stdout | trim }}"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0640"
+  when:
+    - prev_git_rev.rc == 0
+    - (prev_git_rev.stdout | trim | length) > 0
+
+- name: Clone or update Expense Tracker repository
+  ansible.builtin.git:
+    repo: "{{ repo_url }}"
+    dest: "{{ app_dir }}"
+    version: "{{ repo_branch }}"
+    force: false
+  become_user: "{{ app_user }}"
+
+- name: Render production .env configuration securely
+  ansible.builtin.template:
+    src: ../../../templates/env.j2
+    dest: "{{ app_dir }}/.env"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0600"
+  no_log: true
+  notify: Restart Backend Service
+
+- name: Deploy backend container via Docker Compose
+  ansible.builtin.command:
+    cmd: docker compose up -d --build server
+    chdir: "{{ app_dir }}"
+  register: backend_compose
+  changed_when: "'Started' in backend_compose.stderr or 'Built' in backend_compose.stderr or 'Recreated' in backend_compose.stderr"
+  when: deploy_mode | default('docker_compose') == 'docker_compose'
+
+- name: Apply backend Kubernetes manifests cleanly when Kubernetes mode is enabled
+  ansible.builtin.command:
+    cmd: "kubectl apply -f {{ item }}"
+    chdir: "{{ app_dir }}"
+  loop:
+    - kubernetes/namespace.yaml
+    - kubernetes/configmap.yaml
+    - kubernetes/backend/deployment.yaml
+    - kubernetes/backend/service.yaml
+    - kubernetes/backend/hpa.yaml
+  register: k8s_backend_apply
+  changed_when: "'configured' in k8s_backend_apply.stdout or 'created' in k8s_backend_apply.stdout"
+  when: deploy_kubernetes | default(false) | bool
+
+- name: Wait for Express API health check endpoint on port {{ server_port }}
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ server_port }}/api/health"
+    status_code: 200
+  register: backend_health
+  retries: 12
+  delay: 5
+  until: backend_health.status == 200
+  when: not ansible_check_mode

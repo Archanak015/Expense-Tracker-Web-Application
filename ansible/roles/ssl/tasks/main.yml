@@ -1,0 +1,42 @@
+---
+- name: Install Certbot and NGINX TLS plugin
+  ansible.builtin.apt:
+    name:
+      - certbot
+      - python3-certbot-nginx
+    state: present
+    update_cache: true
+
+- name: Check whether Let's Encrypt certificate already exists
+  ansible.builtin.stat:
+    path: "/etc/letsencrypt/live/{{ ssl_domain }}/fullchain.pem"
+  register: letsencrypt_cert
+  when: ssl_enabled | bool
+
+- name: Obtain and configure TLS certificate via Certbot
+  ansible.builtin.command:
+    cmd: "certbot --nginx --non-interactive --agree-tos --email {{ ssl_email }} -d {{ ssl_domain }} --redirect"
+  when:
+    - ssl_enabled | bool
+    - not ansible_check_mode
+    - not (letsencrypt_cert.stat.exists | default(false))
+  changed_when: true
+
+- name: Install Certbot NGINX reload post-renewal hook
+  ansible.builtin.copy:
+    dest: /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh
+    content: |
+      #!/usr/bin/env bash
+      systemctl reload nginx
+    owner: root
+    group: root
+    mode: "0755"
+  when: ssl_enabled | bool
+
+- name: Ensure automated certbot renewal cron job is scheduled
+  ansible.builtin.cron:
+    name: "Certbot automatic SSL renewal"
+    minute: "15"
+    hour: "3"
+    job: "/usr/bin/certbot renew --quiet --deploy-hook 'systemctl reload nginx'"
+    state: "{{ 'present' if (ssl_enabled | bool) else 'absent' }}"

@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+BACKUP_ROOT="{{ backups_dir }}/mongodb"
+TIMESTAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+DEST_DIR="${BACKUP_ROOT}/${TIMESTAMP}"
+RETENTION_DAYS="{{ mongodb_backup_retention_days | default(14) }}"
+
+mkdir -p "${BACKUP_ROOT}"
+mongodump --uri="{{ vault_mongo_uri | default('mongodb://127.0.0.1:27017/' ~ mongodb_db_name) }}" --out="${DEST_DIR}" --gzip
+find "${BACKUP_ROOT}" -mindepth 1 -maxdepth 1 -type d -mtime "+${RETENTION_DAYS}" -exec rm -rf {} +
+echo "MongoDB backup completed: ${DEST_DIR}"

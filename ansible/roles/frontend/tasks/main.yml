@@ -1,0 +1,31 @@
+---
+- name: Build and start frontend NGINX container via Docker Compose
+  ansible.builtin.command:
+    cmd: docker compose up -d --build client
+    chdir: "{{ app_dir }}"
+  register: frontend_compose
+  changed_when: "'Started' in frontend_compose.stderr or 'Built' in frontend_compose.stderr or 'Recreated' in frontend_compose.stderr"
+  when: deploy_mode | default('docker_compose') == 'docker_compose'
+
+- name: Apply frontend Kubernetes manifests cleanly when Kubernetes mode is enabled
+  ansible.builtin.command:
+    cmd: "kubectl apply -f {{ item }}"
+    chdir: "{{ app_dir }}"
+  loop:
+    - kubernetes/frontend/deployment.yaml
+    - kubernetes/frontend/service.yaml
+    - kubernetes/frontend/hpa.yaml
+    - kubernetes/ingress/ingress.yaml
+  register: k8s_frontend_apply
+  changed_when: "'configured' in k8s_frontend_apply.stdout or 'created' in k8s_frontend_apply.stdout"
+  when: deploy_kubernetes | default(false) | bool
+
+- name: Verify frontend web root responds cleanly with HTTP 200
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ frontend_port | default(80) }}/"
+    status_code: 200
+  register: frontend_health
+  retries: 10
+  delay: 5
+  until: frontend_health.status == 200
+  when: not ansible_check_mode

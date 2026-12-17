@@ -1,0 +1,6 @@
+---
+- name: Restart Monitoring Stack
+  ansible.builtin.command:
+    cmd: docker compose up -d --force-recreate
+    chdir: "{{ monitoring_dir }}"
+  changed_when: true

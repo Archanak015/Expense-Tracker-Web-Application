@@ -1,0 +1,19 @@
+---
+common_packages:
+  - ca-certificates
+  - curl
+  - git
+  - gnupg
+  - htop
+  - jq
+  - lsb-release
+  - python3-pip
+  - acl
+  - fail2ban
+  - unattended-upgrades
+common_ssh_hardening:
+  - { regexp: "^#?PermitRootLogin", line: "PermitRootLogin no" }
+  - { regexp: "^#?PasswordAuthentication", line: "PasswordAuthentication no" }
+  - { regexp: "^#?PubkeyAuthentication", line: "PubkeyAuthentication yes" }
+  - { regexp: "^#?X11Forwarding", line: "X11Forwarding no" }
+  - { regexp: "^#?MaxAuthTries", line: "MaxAuthTries 4" }

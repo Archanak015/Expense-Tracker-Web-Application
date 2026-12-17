@@ -1,0 +1,37 @@
+---
+- name: Ensure backup directories exist with restricted permissions
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: "{{ app_group }}"
+    mode: "0750"
+  loop:
+    - "{{ backups_dir }}"
+    - "{{ backups_dir }}/mongodb"
+    - "{{ backups_dir }}/config"
+    - "{{ backups_dir }}/releases"
+
+- name: Install platform backup script (MongoDB + configurations)
+  ansible.builtin.template:
+    src: backup-platform.sh.j2
+    dest: /usr/local/bin/backup-platform.sh
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Install platform restore script for rollback and disaster recovery
+  ansible.builtin.template:
+    src: restore-platform.sh.j2
+    dest: /usr/local/bin/restore-platform.sh
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Schedule daily automated Expense Tracker backup via cron
+  ansible.builtin.cron:
+    name: "Expense Tracker automated daily backup"
+    minute: "{{ mongodb_backup_cron_minute | default('0') }}"
+    hour: "{{ mongodb_backup_cron_hour | default('2') }}"
+    job: "/usr/local/bin/backup-platform.sh >> {{ logs_dir }}/backup.log 2>&1"
+    state: present

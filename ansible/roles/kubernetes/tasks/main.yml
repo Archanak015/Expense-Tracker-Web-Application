@@ -1,0 +1,60 @@
+---
+- name: Ensure APT keyrings directory exists for Kubernetes
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+
+- name: Fetch Kubernetes {{ kubectl_minor_version }} APT repository GPG key
+  ansible.builtin.get_url:
+    url: "https://pkgs.k8s.io/core:/stable:/{{ kubectl_minor_version }}/deb/Release.key"
+    dest: /etc/apt/keyrings/kubernetes-apt-keyring.asc
+    mode: "0644"
+
+- name: Configure Kubernetes APT repository ({{ kubectl_minor_version }})
+  ansible.builtin.apt_repository:
+    repo: "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.asc] https://pkgs.k8s.io/core:/stable:/{{ kubectl_minor_version }}/deb/ /"
+    state: present
+    filename: kubernetes
+
+- name: Install kubectl and transport packages
+  ansible.builtin.apt:
+    name: "{{ kubernetes_packages }}"
+    state: present
+    update_cache: true
+
+- name: Check if Helm is already installed
+  ansible.builtin.stat:
+    path: /usr/local/bin/helm
+  register: helm_binary
+
+- name: Download and extract Helm {{ helm_version }} archive
+  ansible.builtin.unarchive:
+    src: "https://get.helm.sh/helm-{{ helm_version }}-linux-amd64.tar.gz"
+    dest: /tmp
+    remote_src: true
+    creates: "/tmp/linux-amd64/helm"
+  when: not helm_binary.stat.exists and not ansible_check_mode
+
+- name: Install Helm binary into /usr/local/bin/helm
+  ansible.builtin.copy:
+    src: /tmp/linux-amd64/helm
+    dest: /usr/local/bin/helm
+    mode: "0755"
+    remote_src: true
+  when: not helm_binary.stat.exists and not ansible_check_mode
+
+- name: Download Minikube binary for local/dev Kubernetes clusters
+  ansible.builtin.get_url:
+    url: https://storage.googleapis.com/minikube/releases/latest/minikube-linux-amd64
+    dest: /usr/local/bin/minikube
+    mode: "0755"
+  when: install_minikube | bool
+
+- name: Ensure Kubernetes client configuration directory exists for app user
+  ansible.builtin.file:
+    path: "/home/{{ app_user }}/.kube"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0700"

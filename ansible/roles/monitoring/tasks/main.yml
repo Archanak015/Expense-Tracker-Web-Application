@@ -1,0 +1,60 @@
+---
+- name: Ensure monitoring stack directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: "{{ app_group }}"
+    mode: "0750"
+  loop:
+    - "{{ monitoring_dir }}"
+    - "{{ monitoring_dir }}/prometheus"
+    - "{{ monitoring_dir }}/alertmanager"
+    - "{{ monitoring_dir }}/loki"
+
+- name: Render Prometheus scrape configuration
+  ansible.builtin.template:
+    src: prometheus.yml.j2
+    dest: "{{ monitoring_dir }}/prometheus/prometheus.yml"
+    mode: "0644"
+  notify: Restart Monitoring Stack
+
+- name: Render Alertmanager routing configuration
+  ansible.builtin.template:
+    src: alertmanager.yml.j2
+    dest: "{{ monitoring_dir }}/alertmanager/alertmanager.yml"
+    mode: "0644"
+  notify: Restart Monitoring Stack
+
+- name: Render Loki log aggregation configuration
+  ansible.builtin.template:
+    src: loki-config.yml.j2
+    dest: "{{ monitoring_dir }}/loki/loki-config.yml"
+    mode: "0644"
+  notify: Restart Monitoring Stack
+
+- name: Render full monitoring Docker Compose stack (Prometheus, Grafana, Node Exporter, Alertmanager, Loki)
+  ansible.builtin.template:
+    src: monitoring-compose.yml.j2
+    dest: "{{ monitoring_dir }}/docker-compose.yml"
+    mode: "0640"
+  no_log: true
+  notify: Restart Monitoring Stack
+
+- name: Deploy and start observability services
+  ansible.builtin.command:
+    cmd: docker compose up -d --remove-orphans
+    chdir: "{{ monitoring_dir }}"
+  register: mon_compose
+  changed_when: "'Started' in mon_compose.stderr or 'Created' in mon_compose.stderr"
+
+- name: Verify Prometheus and Grafana health endpoints
+  ansible.builtin.uri:
+    url: "{{ item }}"
+    status_code: 200
+  loop:
+    - "http://127.0.0.1:{{ prometheus_port }}/-/healthy"
+    - "http://127.0.0.1:{{ grafana_port }}/api/health"
+  retries: 10
+  delay: 4
+  when: not ansible_check_mode

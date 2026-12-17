@@ -1,0 +1,96 @@
+---
+- name: Download MongoDB {{ mongodb_version }} GPG key
+  ansible.builtin.get_url:
+    url: "https://www.mongodb.org/static/pgp/server-{{ mongodb_version }}.asc"
+    dest: /etc/apt/keyrings/mongodb-server.asc
+    mode: "0644"
+
+- name: Configure MongoDB {{ mongodb_version }} APT repository
+  ansible.builtin.apt_repository:
+    repo: "deb [arch=amd64,arm64 signed-by=/etc/apt/keyrings/mongodb-server.asc] https://repo.mongodb.org/apt/ubuntu {{ ansible_distribution_release | default('noble') }}/mongodb-org/{{ mongodb_version }} multiverse"
+    state: present
+    filename: mongodb-org
+
+- name: Install MongoDB server and mongosh shell
+  ansible.builtin.apt:
+    name:
+      - mongodb-org
+    state: present
+    update_cache: true
+
+- name: Ensure MongoDB data and log directories have secure permissions
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: mongodb
+    group: mongodb
+    mode: "0750"
+  loop:
+    - "{{ mongodb_data_dir }}"
+    - /var/log/mongodb
+
+- name: Render hardened MongoDB configuration (/etc/mongod.conf)
+  ansible.builtin.template:
+    src: mongod.conf.j2
+    dest: /etc/mongod.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart MongoDB Service
+
+- name: Ensure mongod service is started and enabled
+  ansible.builtin.systemd:
+    name: mongod
+    state: started
+    enabled: true
+
+- name: Wait for MongoDB port {{ mongodb_port }} to accept connections
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: "{{ mongodb_port }}"
+    timeout: 30
+  when: not ansible_check_mode
+
+- name: Check MongoDB replica set initialization status
+  ansible.builtin.command:
+    cmd: "mongosh --quiet --eval 'try { rs.status().ok } catch (e) { print(0) }'"
+  register: rs_status
+  changed_when: false
+  failed_when: false
+  when: not ansible_check_mode
+
+- name: Initialize single-node replica set {{ mongodb_replica_set }} idempotently
+  ansible.builtin.command:
+    cmd: "mongosh --quiet --eval 'rs.initiate({_id: \"{{ mongodb_replica_set }}\", members: [{_id: 0, host: \"127.0.0.1:{{ mongodb_port }}\"}]})'"
+  when:
+    - not ansible_check_mode
+    - (rs_status.stdout | trim) != "1"
+  changed_when: true
+
+- name: Deploy idempotent MongoDB user bootstrap script
+  ansible.builtin.template:
+    src: init-mongo-users.js.j2
+    dest: /tmp/init-mongo-users.js
+    mode: "0600"
+  no_log: true
+
+- name: Ensure MongoDB application user exists cleanly
+  ansible.builtin.command:
+    cmd: "mongosh --quiet /tmp/init-mongo-users.js"
+  register: mongo_user_sync
+  changed_when: "'USER_CREATED' in mongo_user_sync.stdout"
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Clean up temporary MongoDB user bootstrap script
+  ansible.builtin.file:
+    path: /tmp/init-mongo-users.js
+    state: absent
+
+- name: Install MongoDB backup utility script
+  ansible.builtin.template:
+    src: mongo-backup.sh.j2
+    dest: /usr/local/bin/mongo-backup.sh
+    owner: root
+    group: root
+    mode: "0750"

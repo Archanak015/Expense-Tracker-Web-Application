@@ -1,0 +1,13 @@
+const targetDb = db.getSiblingDB("{{ mongodb_db_name }}");
+const appUser = "{{ vault_mongo_app_user | default('expense_app') }}";
+const existing = targetDb.getUser(appUser);
+if (!existing) {
+  targetDb.createUser({
+    user: appUser,
+    pwd: "{{ vault_mongo_app_password | default('change_me_in_vault') }}",
+    roles: [{ role: "readWrite", db: "{{ mongodb_db_name }}" }]
+  });
+  print("USER_CREATED");
+} else {
+  print("USER_EXISTS");
+}
