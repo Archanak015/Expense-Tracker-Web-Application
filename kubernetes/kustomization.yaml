@@ -20,3 +20,6 @@ resources:
   - ingress/ingress.yaml
   - network-policy.yaml
   - pod-disruption-budget.yaml
+  - monitoring/node-exporter.yaml
+  - monitoring/kube-state-metrics.yaml
+  - monitoring/metrics-server.yaml

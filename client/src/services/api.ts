@@ -1,5 +1,6 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { REFRESH_TOKEN_STORAGE_KEY, TOKEN_STORAGE_KEY } from '../constants';
+import { recordFrontendError, recordFrontendMetric } from '../utils/telemetry';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
 
@@ -13,6 +14,7 @@ export const apiClient = axios.create({
 
 interface RetryableRequest extends InternalAxiosRequestConfig {
   _retry?: boolean;
+  _startedAt?: number;
 }
 
 let isRefreshing = false;
@@ -36,6 +38,7 @@ export function clearStoredTokens() {
 }
 
 apiClient.interceptors.request.use((config) => {
+  (config as RetryableRequest)._startedAt = performance.now();
   const token = localStorage.getItem(TOKEN_STORAGE_KEY);
   if (token && config.headers) {
     config.headers.Authorization = `Bearer ${token}`;
@@ -44,9 +47,18 @@ apiClient.interceptors.request.use((config) => {
 });
 
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const startedAt = (response.config as RetryableRequest)?._startedAt;
+    if (typeof startedAt === 'number') {
+      recordFrontendMetric('api_latency_ms', performance.now() - startedAt, response.config?.url);
+    }
+    return response;
+  },
   async (error: AxiosError) => {
     const originalRequest = error.config as RetryableRequest | undefined;
+    if (originalRequest?.url && !originalRequest.url.includes('/telemetry/')) {
+      recordFrontendError('api_error', error.message, originalRequest.url);
+    }
     const status = error.response?.status;
     const reqUrl = originalRequest?.url || '';
 

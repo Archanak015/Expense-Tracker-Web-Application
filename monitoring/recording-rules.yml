@@ -1,0 +1,32 @@
+groups:
+  - name: expense-tracker-recording-rules
+    interval: 15s
+    rules:
+      - record: expense_tracker:http_requests:rate5m
+        expr: sum(rate(http_requests_total[5m])) by (route, method)
+
+      - record: expense_tracker:http_error_ratio:5m
+        expr: |
+          (
+            sum(rate(http_requests_total{status_code=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(http_requests_total[5m])), 1)
+          )
+
+      - record: expense_tracker:api_latency_p95:5m
+        expr: histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[5m])) by (le))
+
+      - record: expense_tracker:db_query_p95:5m
+        expr: histogram_quantile(0.95, sum(rate(db_query_duration_seconds_bucket[5m])) by (le, collection))
+
+      - record: expense_tracker:cache_hit_ratio:5m
+        expr: |
+          sum(rate(cache_operations_total{result="hit"}[5m]))
+          /
+          clamp_min(sum(rate(cache_operations_total{result=~"hit|miss"}[5m])), 1)
+
+      - record: expense_tracker:node_cpu_utilization:avg5m
+        expr: 100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)
+
+      - record: expense_tracker:node_memory_utilization
+        expr: (1 - (node_memory_MemAvailable_bytes / clamp_min(node_memory_MemTotal_bytes, 1))) * 100

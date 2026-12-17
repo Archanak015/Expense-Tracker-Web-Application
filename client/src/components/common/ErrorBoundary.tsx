@@ -1,6 +1,7 @@
 import React from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { Button } from '../ui/Button';
+import { recordFrontendError } from '../../utils/telemetry';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -18,6 +19,10 @@ export class ErrorBoundary extends React.Component<
 
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
     return { hasError: true, message: error.message || 'Unexpected rendering error' };
+  }
+
+  override componentDidCatch(error: Error) {
+    recordFrontendError('react_error_boundary', error.message || 'Component crash');
   }
 
   override render() {
