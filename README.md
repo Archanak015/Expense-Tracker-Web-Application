@@ -164,11 +164,12 @@ kubectl apply -k kubernetes/
 
 ## Ansible Deployment
 
+See the full Ansible Infrastructure Automation guide in [ANSIBLE.md](ANSIBLE.md).
+
 ```bash
 cd ansible
-ansible-playbook playbooks/install-docker.yml
-ansible-playbook playbooks/deploy-app.yml --ask-vault-pass
-ansible-playbook playbooks/restart-services.yml
+ansible-galaxy collection install -r requirements.yml
+ansible-playbook -i inventory/production.ini playbooks/site.yml -e @group_vars/vault.yml --ask-vault-pass
 ```
 
 ---
