@@ -1,29 +1,92 @@
 groups:
   - name: expense-tracker-alerts
     rules:
-      - alert: ApiDown
+      - alert: ServerDown
         expr: up{job="expense-tracker-api"} == 0
         for: 1m
         labels:
           severity: critical
+          service: backend
         annotations:
-          summary: "Expense Tracker API is down"
+          summary: "Expense Tracker API server is down"
           description: "Prometheus cannot scrape /metrics from server:5000 for over 1 minute."
 
-      - alert: HighHttpErrorRate
-        expr: rate(http_requests_total{status_code=~"5.."}[5m]) > 0.05
+      - alert: MongoDBDown
+        expr: up{job="mongodb-exporter"} == 0 or mongodb_up == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: database
+        annotations:
+          summary: "MongoDB instance is unreachable"
+          description: "MongoDB exporter reports database down or unreachable for more than 1 minute."
+
+      - alert: HighErrorRate
+        expr: expense_tracker:http_error_ratio:5m > 0.05
         for: 2m
         labels:
-          severity: warning
+          severity: critical
+          service: backend
         annotations:
-          summary: "Elevated HTTP 5xx error rate"
-          description: "API 5xx error rate exceeded threshold over the last 5 minutes."
+          summary: "High HTTP 5xx error rate (> 5%)"
+          description: "API 5xx error ratio exceeded 5% over the last 5 minutes."
 
-      - alert: HighLatencyP95
-        expr: histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[5m])) by (le)) > 1.0
+      - alert: HighResponseTime
+        expr: expense_tracker:api_latency_p95:5m > 1.0
+        for: 3m
+        labels:
+          severity: warning
+          service: backend
+        annotations:
+          summary: "High API p95 response time (> 1s)"
+          description: "95th percentile backend response latency has exceeded 1 second."
+
+      - alert: HighCPU
+        expr: expense_tracker:node_cpu_utilization:avg5m > 85 or rate(process_cpu_seconds_total{job="expense-tracker-api"}[5m]) > 0.85
         for: 5m
         labels:
           severity: warning
+          service: infrastructure
         annotations:
-          summary: "High API p95 latency"
-          description: "95th percentile API response latency exceeded 1 second."
+          summary: "High CPU utilization detected (> 85%)"
+          description: "Host or Node.js API CPU usage has remained above 85% for 5 minutes."
+
+      - alert: HighMemory
+        expr: expense_tracker:node_memory_utilization > 85 or (process_resident_memory_bytes{job="expense-tracker-api"} / 1048576) > 420
+        for: 5m
+        labels:
+          severity: warning
+          service: infrastructure
+        annotations:
+          summary: "High memory consumption (> 85% host or > 420MB API RSS)"
+          description: "System or container memory pressure is approaching configured limits."
+
+      - alert: DiskFull
+        expr: (node_filesystem_avail_bytes{mountpoint="/",fstype!~"tmpfs|overlay"} / clamp_min(node_filesystem_size_bytes{mountpoint="/",fstype!~"tmpfs|overlay"}, 1)) < 0.15
+        for: 5m
+        labels:
+          severity: critical
+          service: infrastructure
+        annotations:
+          summary: "Low disk space (< 15% free)"
+          description: "Root filesystem free space is below 15%."
+
+      - alert: PodCrashLoop
+        expr: max_over_time(kube_pod_container_status_waiting_reason{namespace="expense-tracker",reason="CrashLoopBackOff"}[5m]) > 0
+        for: 2m
+        labels:
+          severity: critical
+          service: kubernetes
+        annotations:
+          summary: "Kubernetes pod in CrashLoopBackOff"
+          description: "Pod {{ $labels.pod }} container {{ $labels.container }} is crash-looping."
+
+      - alert: HighRestartCount
+        expr: increase(kube_pod_container_status_restarts_total{namespace="expense-tracker"}[15m]) > 3
+        for: 2m
+        labels:
+          severity: warning
+          service: kubernetes
+        annotations:
+          summary: "High Kubernetes container restart count"
+          description: "Container {{ $labels.container }} in pod {{ $labels.pod }} restarted > 3 times in 15m."

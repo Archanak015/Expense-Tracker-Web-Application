@@ -1,3 +1,5 @@
+const { recordCacheOperation } = require('../middleware/metricsMiddleware');
+
 /**
  * Lightweight bounded in-memory TTL cache for expensive analytics and dashboard queries.
  * Supports key namespacing per userId so mutations immediately invalidate stale user caches.
@@ -11,11 +13,16 @@ class TtlCache {
 
   get(key) {
     const entry = this.store.get(key);
-    if (!entry) return null;
-    if (Date.now() > entry.expiresAt) {
-      this.store.delete(key);
+    if (!entry) {
+      recordCacheOperation('analytics', 'miss');
       return null;
     }
+    if (Date.now() > entry.expiresAt) {
+      this.store.delete(key);
+      recordCacheOperation('analytics', 'miss');
+      return null;
+    }
+    recordCacheOperation('analytics', 'hit');
     return entry.value;
   }
 
@@ -28,6 +35,7 @@ class TtlCache {
       value,
       expiresAt: Date.now() + ttlMs,
     });
+    recordCacheOperation('analytics', 'set');
     return value;
   }
 
@@ -37,6 +45,7 @@ class TtlCache {
         this.store.delete(key);
       }
     }
+    recordCacheOperation('analytics', 'invalidate');
   }
 
   clear() {

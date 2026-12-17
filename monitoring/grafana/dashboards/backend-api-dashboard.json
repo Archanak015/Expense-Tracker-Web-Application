@@ -1,0 +1,72 @@
+{
+  "title": "FinPulse — Backend API & Performance",
+  "uid": "finpulse-backend-api",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "HTTP Requests / sec by Route",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "sum(rate(http_requests_total[1m])) by (method, route)", "legendFormat": "{{method}} {{route}}" }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "API Latency p95 & Slow Endpoint Threshold (s)",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "expense_tracker:api_latency_p95:5m", "legendFormat": "p95 latency" },
+        { "expr": "histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket[5m])) by (le))", "legendFormat": "p99 latency" }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "HTTP 5xx Error Ratio (%)",
+      "type": "stat",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 0, "y": 8, "w": 6, "h": 6 },
+      "targets": [{ "expr": "expense_tracker:http_error_ratio:5m * 100" }]
+    },
+    {
+      "id": 4,
+      "title": "Analytics Cache Hit Ratio (%)",
+      "type": "gauge",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 6, "y": 8, "w": 6, "h": 6 },
+      "targets": [{ "expr": "expense_tracker:cache_hit_ratio:5m * 100" }]
+    },
+    {
+      "id": 5,
+      "title": "Node.js GC Pause Duration (s/s) & Event Loop Lag",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 6 },
+      "targets": [
+        { "expr": "rate(nodejs_gc_duration_seconds_sum[5m])", "legendFormat": "GC pause {{kind}}" },
+        { "expr": "nodejs_eventloop_lag_p99_seconds", "legendFormat": "event loop p99" }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Active Prometheus Alerts",
+      "type": "alertlist",
+      "gridPos": { "x": 0, "y": 14, "w": 12, "h": 6 },
+      "options": { "showInstances": true, "stateFilter": { "firing": true, "pending": true } }
+    },
+    {
+      "id": 7,
+      "title": "Backend Error & Performance Logs (Loki)",
+      "type": "logs",
+      "datasource": { "type": "loki", "uid": "loki" },
+      "gridPos": { "x": 12, "y": 14, "w": 12, "h": 6 },
+      "targets": [{ "expr": "{job=\"expense-tracker-api\"} |= \"error\"" }]
+    }
+  ]
+}

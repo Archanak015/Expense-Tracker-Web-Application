@@ -1,0 +1,57 @@
+{
+  "title": "FinPulse — System, Docker & Kubernetes Infrastructure",
+  "uid": "finpulse-infra-docker-k8s",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Host CPU Utilization (%)",
+      "type": "gauge",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 6 },
+      "targets": [{ "expr": "expense_tracker:node_cpu_utilization:avg5m" }]
+    },
+    {
+      "id": 2,
+      "title": "Host Memory Utilization (%)",
+      "type": "gauge",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 6, "y": 0, "w": 6, "h": 6 },
+      "targets": [{ "expr": "expense_tracker:node_memory_utilization" }]
+    },
+    {
+      "id": 3,
+      "title": "Docker Container Memory Usage (MB - cAdvisor)",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 6 },
+      "targets": [
+        { "expr": "container_memory_working_set_bytes{name!=\"\"} / 1048576", "legendFormat": "{{name}}" }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Docker Container CPU & Disk I/O",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 0, "y": 6, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "sum(rate(container_cpu_usage_seconds_total{name!=\"\"}[1m])) by (name) * 100", "legendFormat": "CPU% {{name}}" },
+        { "expr": "sum(rate(container_fs_reads_bytes_total{name!=\"\"}[1m])) by (name) / 1024", "legendFormat": "Read KB/s {{name}}" }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Kubernetes Pods & Container Restarts",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 12, "y": 6, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "sum(kube_pod_status_ready{namespace=\"expense-tracker\",condition=\"true\"}) by (pod)", "legendFormat": "Ready {{pod}}" },
+        { "expr": "sum(kube_pod_container_status_restarts_total{namespace=\"expense-tracker\"}) by (pod)", "legendFormat": "Restarts {{pod}}" }
+      ]
+    }
+  ]
+}

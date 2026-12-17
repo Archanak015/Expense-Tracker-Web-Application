@@ -15,6 +15,7 @@ const {
   importTransactionsFromCsv,
 } = require('../services/transactionCsvService');
 const { evaluateFinancialAlerts } = require('../services/financialAlertService');
+const { recordTransactionMetric } = require('../middleware/metricsMiddleware');
 
 const CATEGORY_POPULATE = { path: 'categoryRef', select: 'name icon color type' };
 const UPDATABLE_EXPENSE_FIELDS = [
@@ -92,6 +93,7 @@ exports.createExpense = asyncHandler(async (req, res) => {
     nextRecurringDate: nextRecurringDate || null,
   });
 
+  recordTransactionMetric('expense', expense.category);
   const financialAlerts = await evaluateFinancialAlerts(req.user._id);
 
   return sendSuccess(res, {

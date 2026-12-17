@@ -1,0 +1,45 @@
+{
+  "title": "FinPulse — Business KPIs, Auth & Financial Metrics",
+  "uid": "finpulse-business-auth",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Active Authenticated Users (15m Window)",
+      "type": "stat",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 6 },
+      "targets": [{ "expr": "expense_tracker_active_users" }]
+    },
+    {
+      "id": 2,
+      "title": "Authentication Events by Outcome",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 6, "y": 0, "w": 9, "h": 6 },
+      "targets": [
+        { "expr": "sum(increase(auth_events_total[5m])) by (event, outcome)", "legendFormat": "{{event}} ({{outcome}})" }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Recorded Transactions by Type & Category",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 15, "y": 0, "w": 9, "h": 6 },
+      "targets": [
+        { "expr": "sum(increase(financial_transactions_total[15m])) by (type, category)", "legendFormat": "{{type}}: {{category}}" }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Budget Alerts, Goals & Auth Security Audit Logs (Loki)",
+      "type": "logs",
+      "datasource": { "type": "loki", "uid": "loki" },
+      "gridPos": { "x": 0, "y": 6, "w": 24, "h": 8 },
+      "targets": [{ "expr": "{job=\"expense-tracker-api\",category=\"audit\"}" }]
+    }
+  ]
+}

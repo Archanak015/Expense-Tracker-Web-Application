@@ -1,0 +1,56 @@
+{
+  "title": "FinPulse — MongoDB Database & Queries",
+  "uid": "finpulse-mongodb",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "MongoDB Exporter Health Status",
+      "type": "stat",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 6 },
+      "targets": [{ "expr": "mongodb_up" }]
+    },
+    {
+      "id": 2,
+      "title": "Slow Queries (>100ms) in 15m",
+      "type": "stat",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 6, "y": 0, "w": 6, "h": 6 },
+      "targets": [{ "expr": "sum(increase(db_slow_queries_total[15m]))" }]
+    },
+    {
+      "id": 3,
+      "title": "Database Operations / sec by Collection",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 6 },
+      "targets": [
+        { "expr": "sum(rate(db_queries_total[1m])) by (collection, operation)", "legendFormat": "{{collection}}.{{operation}}" }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Database Query p95 Latency by Collection (s)",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 0, "y": 6, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "expense_tracker:db_query_p95:5m", "legendFormat": "{{collection}}" }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "MongoDB Current Connections & Operations",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 12, "y": 6, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "mongodb_ss_connections{conn_type=\"current\"}", "legendFormat": "Active Connections" },
+        { "expr": "rate(mongodb_ss_opcounters[1m])", "legendFormat": "{{legacy_op_type}}" }
+      ]
+    }
+  ]
+}

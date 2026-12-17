@@ -1,0 +1,54 @@
+{
+  "title": "FinPulse — Frontend Performance & Telemetry",
+  "uid": "finpulse-frontend",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Page Load & Navigation Latency p95 (ms)",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "histogram_quantile(0.95, sum(rate(frontend_telemetry_duration_ms_bucket{metric_name=\"page_load_ms\"}[5m])) by (le, page))", "legendFormat": "Load {{page}}" }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Client-Side API & Component Render Latency (ms)",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "histogram_quantile(0.95, sum(rate(frontend_telemetry_duration_ms_bucket{metric_name=\"api_latency_ms\"}[5m])) by (le))", "legendFormat": "Client API p95" },
+        { "expr": "histogram_quantile(0.95, sum(rate(frontend_telemetry_duration_ms_bucket{metric_name=~\"render_.*\"}[5m])) by (le, metric_name))", "legendFormat": "{{metric_name}}" }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Frontend Runtime & API Errors",
+      "type": "stat",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 0, "y": 8, "w": 8, "h": 6 },
+      "targets": [{ "expr": "sum(increase(frontend_errors_total[15m]))" }]
+    },
+    {
+      "id": 4,
+      "title": "Active Authenticated Sessions",
+      "type": "stat",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 8, "y": 8, "w": 8, "h": 6 },
+      "targets": [{ "expr": "expense_tracker_active_users" }]
+    },
+    {
+      "id": 5,
+      "title": "Frontend Logs (NGINX / Errors)",
+      "type": "logs",
+      "datasource": { "type": "loki", "uid": "loki" },
+      "gridPos": { "x": 16, "y": 8, "w": 8, "h": 6 },
+      "targets": [{ "expr": "{service=\"frontend\"}" }]
+    }
+  ]
+}

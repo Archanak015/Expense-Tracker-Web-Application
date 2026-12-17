@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const logger = require('./logger');
 const { env } = require('./env');
+const { recordDbQuery } = require('../middleware/metricsMiddleware');
 
 const READY_STATE_LABELS = {
   0: 'disconnected',
@@ -10,6 +11,43 @@ const READY_STATE_LABELS = {
 };
 
 let listenersRegistered = false;
+let queryPluginRegistered = false;
+
+function registerQueryObservability() {
+  if (queryPluginRegistered) return;
+  queryPluginRegistered = true;
+
+  const queryOps = [
+    'find',
+    'findOne',
+    'countDocuments',
+    'updateOne',
+    'updateMany',
+    'deleteOne',
+    'deleteMany',
+  ];
+  mongoose.plugin((schema) => {
+    schema.pre(queryOps, function markQueryStart() {
+      this._otelStartNs = process.hrtime.bigint();
+    });
+    schema.post(queryOps, function recordQueryEnd() {
+      if (!this._otelStartNs) return;
+      const durationMs = Number(process.hrtime.bigint() - this._otelStartNs) / 1e6;
+      const col = this.model?.collection?.name || 'unknown';
+      const op = this.op || 'query';
+      recordDbQuery(col, op, durationMs, true);
+      if (durationMs >= 100 && typeof logger.logPerformance === 'function') {
+        logger.logPerformance(`Slow MongoDB ${op} on ${col}`, {
+          collection: col,
+          operation: op,
+          durationMs: Number(durationMs.toFixed(2)),
+        });
+      }
+    });
+  });
+}
+
+registerQueryObservability();
 
 /**
  * Build Mongoose / MongoDB Atlas connection options from environment configuration.

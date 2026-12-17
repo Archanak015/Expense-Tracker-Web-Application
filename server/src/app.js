@@ -4,14 +4,15 @@ const cookieParser = require('cookie-parser');
 const compression = require('compression');
 const swaggerUi = require('swagger-ui-express');
 
-const { env } = require('./config/env');
-const { getDatabaseStats } = require('./config/db');
+const { tracingMiddleware } = require('./config/tracing');
+const healthController = require('./controllers/healthController');
 const { requestLogger } = require('./middleware/loggerMiddleware');
 const { applySecurityMiddleware } = require('./middleware/securityMiddleware');
 const { metricsMiddleware, metricsEndpoint } = require('./middleware/metricsMiddleware');
 const { notFoundHandler } = require('./middleware/notFoundMiddleware');
 const { errorHandler } = require('./middleware/errorMiddleware');
 const swaggerSpec = require('./docs/swagger');
+const telemetryRoutes = require('./routes/telemetryRoutes');
 
 const authRoutes = require('./routes/authRoutes');
 const userRoutes = require('./routes/userRoutes');
@@ -28,6 +29,7 @@ const adminRoutes = require('./routes/adminRoutes');
 const app = express();
 
 app.set('trust proxy', 1);
+app.use(tracingMiddleware);
 app.use(requestLogger);
 app.use(compression());
 app.use(express.json({ limit: '1mb' }));
@@ -39,24 +41,15 @@ app.use(metricsMiddleware);
 
 app.use('/uploads', express.static(path.resolve(__dirname, '../uploads')));
 
-app.get('/api/health', (_req, res) => {
-  const dbStats = getDatabaseStats();
-  res.json({
-    success: true,
-    message: 'Service is healthy',
-    data: {
-      status: 'healthy',
-      service: 'expense-tracker-api',
-      environment: env.nodeEnv,
-      database: dbStats.state,
-      databaseDetails: dbStats,
-      uptimeSeconds: Math.floor(process.uptime()),
-      timestamp: new Date().toISOString(),
-    },
-  });
-});
+app.get('/health', healthController.getHealth);
+app.get('/api/health', healthController.getHealth);
+app.get('/ready', healthController.getReadiness);
+app.get('/api/ready', healthController.getReadiness);
+app.get('/live', healthController.getLiveness);
+app.get('/api/live', healthController.getLiveness);
 
 app.get('/metrics', metricsEndpoint);
+app.use('/api/telemetry', telemetryRoutes);
 
 app.get('/api-docs.json', (_req, res) => res.json(swaggerSpec));
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));

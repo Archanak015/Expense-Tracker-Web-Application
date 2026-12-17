@@ -3,6 +3,7 @@ const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
 const { verifyAccessToken } = require('../services/tokenService');
 const { logSecurityEvent } = require('../services/securityAuditService');
+const { markUserActive } = require('./metricsMiddleware');
 
 const protect = asyncHandler(async (req, _res, next) => {
   let token = null;
@@ -43,6 +44,7 @@ const protect = asyncHandler(async (req, _res, next) => {
 
   req.user = user;
   req.token = token;
+  markUserActive(user._id);
   req.authSessionId = decoded.sid || null;
   next();
 });
