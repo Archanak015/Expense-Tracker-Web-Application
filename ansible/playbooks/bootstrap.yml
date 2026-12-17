@@ -1,0 +1,20 @@
+---
+- name: Bootstrap Ubuntu 24.04 LTS Infrastructure Nodes
+  hosts: all
+  become: true
+  roles:
+    - role: common
+      tags: [bootstrap, common]
+    - role: users
+      tags: [bootstrap, users, security]
+    - role: firewall
+      tags: [bootstrap, firewall, security]
+    - role: docker
+      tags: [bootstrap, docker]
+
+- name: Provision Kubernetes Tooling on K8s and App Nodes
+  hosts: k8s_nodes
+  become: true
+  roles:
+    - role: kubernetes
+      tags: [bootstrap, kubernetes]

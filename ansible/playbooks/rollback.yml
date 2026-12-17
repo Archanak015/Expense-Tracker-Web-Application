@@ -1,0 +1,54 @@
+---
+- name: Rollback Expense Tracker to Previous Known-Good Release
+  hosts: app_servers
+  become: true
+  tasks:
+    - name: Read previous release commit marker if explicit rollback_ref is unset
+      ansible.builtin.slurp:
+        src: "{{ app_dir }}/.previous_release"
+      register: previous_marker
+      failed_when: false
+
+    - name: Compute target rollback revision
+      ansible.builtin.set_fact:
+        target_revision: "{{ rollback_ref | default((previous_marker.content | default('') | b64decode | trim)) }}"
+
+    - name: Abort cleanly if no rollback revision is available
+      ansible.builtin.fail:
+        msg: "No previous release marker found and no rollback_ref provided."
+      when: (target_revision | length) == 0 and not (deploy_kubernetes | default(false) | bool)
+
+    - name: Restore previous application source revision
+      ansible.builtin.command:
+        cmd: "git checkout {{ target_revision }}"
+        chdir: "{{ app_dir }}"
+      become_user: "{{ app_user }}"
+      changed_when: true
+      when:
+        - (target_revision | length) > 0
+        - not ansible_check_mode
+
+    - name: Rebuild and restart previous Docker Compose release
+      ansible.builtin.command:
+        cmd: docker compose up -d --build --force-recreate
+        chdir: "{{ app_dir }}"
+      changed_when: true
+      when:
+        - deploy_mode | default('docker_compose') == 'docker_compose'
+        - not ansible_check_mode
+
+    - name: Roll back Kubernetes backend deployment when Kubernetes mode is enabled
+      ansible.builtin.command:
+        cmd: "kubectl rollout undo deployment/expense-tracker-backend -n {{ app_name }}"
+      changed_when: true
+      when:
+        - deploy_kubernetes | default(false) | bool
+        - not ansible_check_mode
+
+    - name: Verify API health after rollback
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ server_port }}/api/health"
+        status_code: 200
+      retries: 10
+      delay: 5
+      when: not ansible_check_mode

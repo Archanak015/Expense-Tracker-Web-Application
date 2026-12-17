@@ -1,0 +1,37 @@
+---
+- name: Disaster Recovery Phase 1 — Provision Fresh Host Infrastructure
+  hosts: all
+  become: true
+  roles:
+    - role: common
+    - role: users
+    - role: firewall
+    - role: docker
+
+- name: Disaster Recovery Phase 2 — Rebuild Database Tier & Restore Snapshot
+  hosts: db_servers
+  become: true
+  roles:
+    - role: mongodb
+    - role: backup
+  tasks:
+    - name: Execute MongoDB and config disaster recovery restore
+      ansible.builtin.command:
+        cmd: "/usr/local/bin/restore-platform.sh {{ restore_snapshot | default('') }}"
+      changed_when: true
+      when: not ansible_check_mode
+
+- name: Disaster Recovery Phase 3 — Redeploy Application & Verify Recovery
+  hosts: app_servers
+  become: true
+  roles:
+    - role: backend
+    - role: frontend
+    - role: nginx
+    - role: ssl
+  post_tasks:
+    - name: Validate restored API and database connectivity
+      healthcheck_probe:
+        url: "http://127.0.0.1:{{ server_port }}/api/health"
+        expected_status: 200
+      when: not ansible_check_mode

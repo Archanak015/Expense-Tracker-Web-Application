@@ -1,0 +1,28 @@
+---
+- name: Execute On-Demand Database and Configuration Backup
+  hosts: db_servers
+  become: true
+  tasks:
+    - name: Ensure backup framework scripts are present
+      ansible.builtin.include_role:
+        name: backup
+
+    - name: Trigger full platform backup snapshot
+      ansible.builtin.command:
+        cmd: /usr/local/bin/backup-platform.sh
+      changed_when: true
+      when: not ansible_check_mode
+
+    - name: Verify recent backup files exist in {{ backups_dir }}
+      ansible.builtin.find:
+        paths: "{{ backups_dir }}/mongodb"
+        file_type: directory
+      register: backup_snapshots
+      when: not ansible_check_mode
+
+    - name: Assert at least one MongoDB backup directory exists
+      ansible.builtin.assert:
+        that:
+          - (backup_snapshots.files | length) > 0
+        fail_msg: "Backup directory contains no MongoDB snapshot after backup run."
+      when: not ansible_check_mode

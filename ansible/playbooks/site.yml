@@ -1,0 +1,9 @@
+---
+- name: Site Playbook — Full Provisioning, Application Deployment & Observability
+  ansible.builtin.import_playbook: bootstrap.yml
+
+- name: Deploy Application & Data Tier
+  ansible.builtin.import_playbook: deploy.yml
+
+- name: Deploy Observability Stack
+  ansible.builtin.import_playbook: monitoring.yml

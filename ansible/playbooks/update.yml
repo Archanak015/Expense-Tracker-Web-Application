@@ -1,0 +1,24 @@
+---
+- name: Rolling Zero-Downtime Application Update
+  hosts: app_servers
+  become: true
+  serial: 1
+  pre_tasks:
+    - name: Take pre-update backup snapshot cleanly
+      ansible.builtin.command:
+        cmd: /usr/local/bin/backup-platform.sh
+      changed_when: true
+      when: not ansible_check_mode
+
+  roles:
+    - role: backend
+      tags: [update, backend]
+    - role: frontend
+      tags: [update, frontend]
+
+  post_tasks:
+    - name: Verify live backend health endpoint using custom healthcheck probe
+      healthcheck_probe:
+        url: "http://127.0.0.1:{{ server_port }}/api/health"
+        expected_status: 200
+      when: not ansible_check_mode

@@ -1,0 +1,7 @@
+---
+- name: Deploy Observability Stack (Prometheus, Grafana, Node Exporter, Alertmanager, Loki)
+  hosts: monitoring_servers
+  become: true
+  roles:
+    - role: monitoring
+      tags: [monitoring, observability]

@@ -1,0 +1,22 @@
+---
+- name: Configure Database Tier (MongoDB & Backups)
+  hosts: db_servers
+  become: true
+  roles:
+    - role: mongodb
+      tags: [deploy, mongodb, database]
+    - role: backup
+      tags: [deploy, backup]
+
+- name: Deploy Backend and Frontend Application Stack
+  hosts: app_servers
+  become: true
+  roles:
+    - role: backend
+      tags: [deploy, backend]
+    - role: frontend
+      tags: [deploy, frontend]
+    - role: nginx
+      tags: [deploy, nginx]
+    - role: ssl
+      tags: [deploy, ssl, security]
