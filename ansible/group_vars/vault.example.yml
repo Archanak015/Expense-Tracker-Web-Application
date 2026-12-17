@@ -1,0 +1,14 @@
+---
+# Encrypt this file before committing real secrets:
+# ansible-vault encrypt ansible/group_vars/vault.yml
+vault_jwt_secret: "replace_with_strong_64_char_secret"
+vault_jwt_refresh_secret: "replace_with_strong_64_char_refresh_secret"
+vault_mongo_root_user: "admin"
+vault_mongo_root_password: "replace_with_mongo_root_password"
+vault_mongo_app_user: "expense_app"
+vault_mongo_app_password: "replace_with_mongo_app_password"
+vault_mongo_uri: "mongodb://expense_app:replace_with_mongo_app_password@127.0.0.1:27017/expense-tracker?authSource=expense-tracker"
+vault_grafana_admin_user: "admin"
+vault_grafana_admin_password: "replace_with_grafana_password"
+vault_smtp_user: ""
+vault_smtp_password: ""

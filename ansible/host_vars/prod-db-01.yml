@@ -1,0 +1,4 @@
+---
+server_role: database
+system_hostname: prod-db-01
+mongodb_wiredtiger_cache_gb: 2

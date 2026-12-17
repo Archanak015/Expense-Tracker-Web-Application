@@ -1,0 +1,14 @@
+---
+node_env: production
+client_url: https://expensetracker.example.com
+domain_name: expensetracker.example.com
+ssl_enabled: true
+ssl_domain: expensetracker.example.com
+docker_image_tag: latest
+backend_replicas: 3
+frontend_replicas: 2
+mongodb_bind_ip: "127.0.0.1,10.10.3.21"
+mongodb_backup_cron_hour: "2"
+mongodb_backup_cron_minute: "0"
+deploy_kubernetes: true
+install_minikube: false

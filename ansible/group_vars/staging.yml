@@ -1,0 +1,14 @@
+---
+node_env: staging
+client_url: https://staging.expensetracker.example.com
+domain_name: staging.expensetracker.example.com
+ssl_enabled: true
+ssl_domain: staging.expensetracker.example.com
+docker_image_tag: develop
+backend_replicas: 2
+frontend_replicas: 1
+mongodb_bind_ip: "127.0.0.1,10.20.3.21"
+mongodb_backup_cron_hour: "3"
+mongodb_backup_cron_minute: "30"
+deploy_kubernetes: false
+install_minikube: false

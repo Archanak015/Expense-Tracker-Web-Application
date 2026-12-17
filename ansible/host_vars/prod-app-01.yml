@@ -1,0 +1,5 @@
+---
+server_role: application
+system_hostname: prod-app-01
+container_memory_limit: 1024m
+container_cpus_limit: "1.5"

@@ -1,0 +1,7 @@
+---
+server_role: all_in_one
+system_hostname: dev-local-01
+ssl_enabled: false
+node_env: development
+client_url: http://localhost:5173
+install_minikube: true
