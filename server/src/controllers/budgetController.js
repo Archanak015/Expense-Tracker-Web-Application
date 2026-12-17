@@ -5,6 +5,7 @@ const { computeBudgetUsage } = require('../services/budgetAlertService');
 const { resolveCategoryReference } = require('../services/databaseService');
 const { authorizeOwnership } = require('../middleware/authMiddleware');
 const { sendSuccess } = require('../helpers/responseHelper');
+const { invalidateUserCache } = require('../utils/cacheService');
 
 exports.getBudgets = asyncHandler(async (req, res) => {
   const filter = { user: req.user._id };
@@ -61,6 +62,7 @@ exports.createBudget = asyncHandler(async (req, res) => {
   });
 
   const [enriched] = await computeBudgetUsage(req.user._id, [budget]);
+  invalidateUserCache(req.user._id);
 
   return sendSuccess(res, {
     statusCode: 201,
@@ -88,6 +90,7 @@ exports.updateBudget = asyncHandler(async (req, res) => {
   await budget.save();
 
   const [enriched] = await computeBudgetUsage(req.user._id, [budget]);
+  invalidateUserCache(req.user._id);
 
   return sendSuccess(res, {
     message: 'Budget updated successfully',
@@ -103,6 +106,7 @@ exports.deleteBudget = asyncHandler(async (req, res) => {
   authorizeOwnership(budget.user, req.user._id, 'budget');
 
   await budget.deleteOne();
+  invalidateUserCache(req.user._id);
   return sendSuccess(res, {
     message: 'Budget deleted successfully',
     data: {},

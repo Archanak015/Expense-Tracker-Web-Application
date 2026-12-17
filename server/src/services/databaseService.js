@@ -5,11 +5,13 @@ const Expense = require('../models/Expense');
 const Budget = require('../models/Budget');
 const Category = require('../models/Category');
 const Notification = require('../models/Notification');
+const Goal = require('../models/Goal');
 const ApiError = require('../utils/ApiError');
 const { paginateModel } = require('../utils/queryBuilder');
 const { authorizeOwnership } = require('../middleware/authMiddleware');
 const { seedUserCategories } = require('../utils/seedCategories');
 const { evaluateBudgetAlerts } = require('./budgetAlertService');
+const { invalidateUserCache } = require('../utils/cacheService');
 
 /**
  * Resolve optional Category ObjectId reference for a user-owned transaction or budget.
@@ -61,6 +63,7 @@ async function createOwnedRecord(Model, userId, payload, options = {}) {
   }
 
   const [created] = await Model.create([doc], session ? { session } : undefined);
+  invalidateUserCache(userId);
   return created;
 }
 
@@ -99,6 +102,7 @@ async function updateOwnedRecord(
   }
 
   await record.save(session ? { session } : undefined);
+  invalidateUserCache(userId);
   return record;
 }
 
@@ -114,6 +118,7 @@ async function deleteOwnedRecord(Model, id, userId, resourceLabel = 'record', op
   authorizeOwnership(record.user, userId, resourceLabel.toLowerCase());
 
   await record.deleteOne(session ? { session } : undefined);
+  invalidateUserCache(userId);
   return record;
 }
 
@@ -164,9 +169,11 @@ async function deleteUserAccountCascade(userId) {
       Budget.deleteMany({ user: userId }, queryOpts),
       Category.deleteMany({ user: userId }, queryOpts),
       Notification.deleteMany({ user: userId }, queryOpts),
+      Goal.deleteMany({ user: userId }, queryOpts),
     ]);
 
     await user.deleteOne(queryOpts);
+    invalidateUserCache(userId);
     return user;
   });
 }

@@ -2,9 +2,25 @@ const mongoose = require('mongoose');
 const Income = require('../models/Income');
 const Expense = require('../models/Expense');
 const Budget = require('../models/Budget');
+const Goal = require('../models/Goal');
 const Notification = require('../models/Notification');
 const { computeBudgetUsage } = require('./budgetAlertService');
 const { buildMonthKeys, getMonthDateRange } = require('../helpers/dateHelper');
+const { analyticsCache, buildCacheKey } = require('../utils/cacheService');
+
+function buildYearlyTotalsPipeline(objectUserId, startYearDate) {
+  return [
+    { $match: { user: objectUserId, date: { $gte: startYearDate } } },
+    {
+      $group: {
+        _id: { $dateToString: { format: '%Y', date: '$date', timezone: 'UTC' } },
+        total: { $sum: '$amount' },
+        count: { $sum: 1 },
+      },
+    },
+    { $sort: { _id: 1 } },
+  ];
+}
 
 function buildMonthlyTotalsPipeline(objectUserId, startDate) {
   return [
@@ -35,6 +51,10 @@ function buildCategoryBreakdownPipeline(match) {
 }
 
 async function getMonthlyAnalytics(userId, monthsCount = 6) {
+  const cacheKey = buildCacheKey(userId, 'monthly', String(monthsCount));
+  const cached = analyticsCache.get(cacheKey);
+  if (cached) return cached;
+
   const objectUserId = new mongoose.Types.ObjectId(userId);
   const monthKeys = buildMonthKeys(monthsCount);
   const firstMonthStart = getMonthDateRange(monthKeys[0]).start;
@@ -47,15 +67,48 @@ async function getMonthlyAnalytics(userId, monthsCount = 6) {
   const incomeMap = Object.fromEntries(incomeAgg.map((i) => [i._id, i.total]));
   const expenseMap = Object.fromEntries(expenseAgg.map((e) => [e._id, e.total]));
 
-  return monthKeys.map((month) => {
+  const result = monthKeys.map((month) => {
     const income = Number((incomeMap[month] || 0).toFixed(2));
     const expenses = Number((expenseMap[month] || 0).toFixed(2));
     const savings = Number((income - expenses).toFixed(2));
     return { month, income, expenses, savings };
   });
+  return analyticsCache.set(cacheKey, result);
+}
+
+async function getYearlyComparison(userId, yearsCount = 3) {
+  const cacheKey = buildCacheKey(userId, 'yearly', String(yearsCount));
+  const cached = analyticsCache.get(cacheKey);
+  if (cached) return cached;
+
+  const currentYear = new Date().getUTCFullYear();
+  const years = Array.from({ length: yearsCount }, (_, i) => String(currentYear - (yearsCount - 1 - i)));
+  const startYearDate = new Date(Date.UTC(Number(years[0]), 0, 1));
+  const objectUserId = new mongoose.Types.ObjectId(userId);
+
+  const [incomeAgg, expenseAgg] = await Promise.all([
+    Income.aggregate(buildYearlyTotalsPipeline(objectUserId, startYearDate)),
+    Expense.aggregate(buildYearlyTotalsPipeline(objectUserId, startYearDate)),
+  ]);
+
+  const incomeMap = Object.fromEntries(incomeAgg.map((i) => [i._id, i.total]));
+  const expenseMap = Object.fromEntries(expenseAgg.map((e) => [e._id, e.total]));
+
+  const result = years.map((year) => {
+    const income = Number((incomeMap[year] || 0).toFixed(2));
+    const expenses = Number((expenseMap[year] || 0).toFixed(2));
+    const savings = Number((income - expenses).toFixed(2));
+    const savingsRate = income > 0 ? Number(((savings / income) * 100).toFixed(1)) : 0;
+    return { year, income, expenses, savings, savingsRate };
+  });
+  return analyticsCache.set(cacheKey, result);
 }
 
 async function getCategoryAnalytics(userId, month) {
+  const cacheKey = buildCacheKey(userId, 'categories', month || 'all');
+  const cached = analyticsCache.get(cacheKey);
+  if (cached) return cached;
+
   const objectUserId = new mongoose.Types.ObjectId(userId);
   const match = { user: objectUserId };
   if (month) {
@@ -71,7 +124,7 @@ async function getCategoryAnalytics(userId, month) {
   const totalExpense = expenseCategories.reduce((sum, item) => sum + item.total, 0);
   const totalIncome = incomeCategories.reduce((sum, item) => sum + item.total, 0);
 
-  return {
+  const result = {
     expenseCategories: expenseCategories.map((c) => ({
       category: c._id,
       total: Number(c.total.toFixed(2)),
@@ -85,6 +138,7 @@ async function getCategoryAnalytics(userId, month) {
       percentage: totalIncome > 0 ? Number(((c.total / totalIncome) * 100).toFixed(1)) : 0,
     })),
   };
+  return analyticsCache.set(cacheKey, result);
 }
 
 async function getIncomeVsExpenseAnalytics(userId, monthsCount = 6) {
@@ -144,11 +198,83 @@ async function getBudgetUsageAnalytics(userId, month) {
   return { summary, budgets: enriched };
 }
 
+function generateFinancialInsights({
+  monthlyIncome,
+  monthlyExpenses,
+  savingsRate,
+  budgetProgress,
+  topCategories,
+  goalsSummary,
+}) {
+  const insights = [];
+
+  if (monthlyIncome > 0) {
+    if (savingsRate >= 20) {
+      insights.push({
+        level: 'positive',
+        title: 'Strong Savings Momentum',
+        detail: `You saved ${savingsRate}% of your monthly income, exceeding the 20% target.`,
+      });
+    } else if (monthlyExpenses > monthlyIncome) {
+      insights.push({
+        level: 'warning',
+        title: 'Negative Monthly Cash Flow',
+        detail: `Monthly expenses ($${monthlyExpenses.toFixed(2)}) exceed income ($${monthlyIncome.toFixed(2)}).`,
+      });
+    } else {
+      insights.push({
+        level: 'info',
+        title: 'Savings Optimization Opportunity',
+        detail: `Current savings rate is ${savingsRate}%. Trimming top variable expenses can lift this toward 20%.`,
+      });
+    }
+  }
+
+  if (topCategories.length > 0) {
+    const top = topCategories[0];
+    insights.push({
+      level: 'info',
+      title: `Top Spending: ${top.category}`,
+      detail: `${top.category} accounts for ${top.percentage}% ($${top.total.toFixed(2)}) of your expenses this period.`,
+    });
+  }
+
+  const exceededCount = budgetProgress.filter((b) => b.status === 'exceeded').length;
+  const warningCount = budgetProgress.filter((b) => b.status === 'warning').length;
+  if (exceededCount > 0) {
+    insights.push({
+      level: 'warning',
+      title: `${exceededCount} Budget Limit Exceeded`,
+      detail: `Review ${exceededCount} overspent budget(s) to bring monthly cash flow back under control.`,
+    });
+  } else if (warningCount > 0) {
+    insights.push({
+      level: 'info',
+      title: `${warningCount} Budget Near Threshold`,
+      detail: `${warningCount} budget(s) have crossed their warning threshold.`,
+    });
+  }
+
+  if (goalsSummary.activeCount > 0) {
+    insights.push({
+      level: 'positive',
+      title: 'Savings Goals In Progress',
+      detail: `${goalsSummary.activeCount} active goal(s) are ${goalsSummary.overallProgress}% funded overall.`,
+    });
+  }
+
+  return insights;
+}
+
 async function getDashboardSummary(userId, month) {
   const objectUserId = new mongoose.Types.ObjectId(userId);
   const now = new Date();
   const activeMonth =
     month || `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+  const cacheKey = buildCacheKey(userId, 'dashboard', activeMonth);
+  const cached = analyticsCache.get(cacheKey);
+  if (cached) return cached;
+
   const { start, end } = getMonthDateRange(activeMonth);
 
   const [
@@ -162,6 +288,7 @@ async function getDashboardSummary(userId, month) {
     unreadAlerts,
     monthlyTrend,
     categories,
+    goals,
   ] = await Promise.all([
     Income.aggregate([
       { $match: { user: objectUserId } },
@@ -180,13 +307,13 @@ async function getDashboardSummary(userId, month) {
       { $group: { _id: null, total: { $sum: '$amount' } } },
     ]),
     Expense.find({ user: userId })
-      .select('title description amount category categoryRef paymentMethod date')
+      .select('title description amount category categoryRef paymentMethod date tags isRecurring')
       .populate('categoryRef', 'name icon color')
       .sort({ date: -1 })
       .limit(5)
       .lean(),
     Income.find({ user: userId })
-      .select('title description amount category categoryRef source date')
+      .select('title description amount category categoryRef source date tags isRecurring')
       .populate('categoryRef', 'name icon color')
       .sort({ date: -1 })
       .limit(5)
@@ -195,6 +322,7 @@ async function getDashboardSummary(userId, month) {
     Notification.countUnread(userId),
     getMonthlyAnalytics(userId, 6),
     getCategoryAnalytics(userId, activeMonth),
+    Goal.find({ user: userId }).select('title targetAmount currentAmount status targetDate').lean(),
   ]);
 
   const totalIncomeAllTime = Number((allIncomeAgg[0]?.total || 0).toFixed(2));
@@ -216,12 +344,35 @@ async function getDashboardSummary(userId, month) {
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
     .slice(0, 8);
 
-  return {
+  const topSpendingCategories = (categories.expenseCategories || []).slice(0, 5);
+  const totalGoalTarget = goals.reduce((s, g) => s + (g.targetAmount || 0), 0);
+  const totalGoalSaved = goals.reduce((s, g) => s + (g.currentAmount || 0), 0);
+  const goalsSummary = {
+    totalGoals: goals.length,
+    activeCount: goals.filter((g) => g.status === 'active').length,
+    completedCount: goals.filter((g) => g.status === 'completed').length,
+    totalTarget: Number(totalGoalTarget.toFixed(2)),
+    totalSaved: Number(totalGoalSaved.toFixed(2)),
+    overallProgress:
+      totalGoalTarget > 0 ? Number(Math.min(100, (totalGoalSaved / totalGoalTarget) * 100).toFixed(1)) : 0,
+  };
+
+  const insights = generateFinancialInsights({
+    monthlyIncome,
+    monthlyExpenses,
+    savingsRate,
+    budgetProgress,
+    topCategories: topSpendingCategories,
+    goalsSummary,
+  });
+
+  const payload = {
     month: activeMonth,
     summary: {
       totalIncome: monthlyIncome,
       totalExpenses: monthlyExpenses,
       currentBalance,
+      cashFlow: monthlySavings,
       savings: monthlySavings,
       savingsRate,
       allTimeIncome: totalIncomeAllTime,
@@ -232,13 +383,20 @@ async function getDashboardSummary(userId, month) {
     recentTransactions,
     monthlyTrend,
     categories,
+    topSpendingCategories,
+    goalsSummary,
+    insights,
   };
+
+  return analyticsCache.set(cacheKey, payload);
 }
 
 module.exports = {
   buildMonthlyTotalsPipeline,
+  buildYearlyTotalsPipeline,
   buildCategoryBreakdownPipeline,
   getMonthlyAnalytics,
+  getYearlyComparison,
   getCategoryAnalytics,
   getIncomeVsExpenseAnalytics,
   getSavingsTrendAnalytics,

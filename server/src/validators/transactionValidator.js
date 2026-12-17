@@ -1,7 +1,22 @@
 const { body, param } = require('express-validator');
-const { CATEGORY_TYPES, PAYMENT_METHODS } = require('../constants');
+const { CATEGORY_TYPES, PAYMENT_METHODS, RECURRING_FREQUENCIES } = require('../constants');
 
 const idParamValidator = [param('id').isMongoId().withMessage('Invalid resource ID')];
+
+const sharedOptionalFields = [
+  body('tags')
+    .optional()
+    .custom((value) => Array.isArray(value) || typeof value === 'string')
+    .withMessage('Tags must be an array or comma-separated string'),
+  body('recurringFrequency')
+    .optional()
+    .isIn(RECURRING_FREQUENCIES)
+    .withMessage('Invalid recurring frequency'),
+  body('nextRecurringDate')
+    .optional({ nullable: true, checkFalsy: true })
+    .isISO8601()
+    .withMessage('Next recurring date must be a valid ISO date'),
+];
 
 const createIncomeValidator = [
   body('title')
@@ -16,6 +31,7 @@ const createIncomeValidator = [
   body('date').optional().isISO8601().withMessage('Date must be a valid ISO date'),
   body('notes').optional().trim().isLength({ max: 500 }),
   body('isRecurring').optional().isBoolean(),
+  ...sharedOptionalFields,
 ];
 
 const updateIncomeValidator = [
@@ -27,6 +43,7 @@ const updateIncomeValidator = [
   body('date').optional().isISO8601().withMessage('Date must be a valid ISO date'),
   body('notes').optional().trim().isLength({ max: 500 }),
   body('isRecurring').optional().isBoolean(),
+  ...sharedOptionalFields,
 ];
 
 const createExpenseValidator = [
@@ -45,6 +62,7 @@ const createExpenseValidator = [
   body('date').optional().isISO8601().withMessage('Date must be a valid ISO date'),
   body('notes').optional().trim().isLength({ max: 500 }),
   body('isRecurring').optional().isBoolean(),
+  ...sharedOptionalFields,
 ];
 
 const updateExpenseValidator = [
@@ -59,6 +77,7 @@ const updateExpenseValidator = [
   body('date').optional().isISO8601().withMessage('Date must be a valid ISO date'),
   body('notes').optional().trim().isLength({ max: 500 }),
   body('isRecurring').optional().isBoolean(),
+  ...sharedOptionalFields,
 ];
 
 const createCategoryValidator = [

@@ -557,6 +557,105 @@ const swaggerSpec = {
         responses: { 200: { description: 'Income vs expense comparison retrieved' } },
       },
     },
+    '/api/analytics/yearly': {
+      get: {
+        tags: ['Analytics'],
+        summary: 'Get multi-year income, expense, savings, and savings rate comparison',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'years', in: 'query', schema: { type: 'integer', default: 3 } }],
+        responses: { 200: { description: 'Yearly comparison retrieved' } },
+      },
+    },
+    '/api/income/export': {
+      get: {
+        tags: ['Income'],
+        summary: 'Export filtered income records as CSV',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'CSV stream returned' } },
+      },
+    },
+    '/api/income/import': {
+      post: {
+        tags: ['Income'],
+        summary: 'Import income records from CSV payload',
+        security: [{ bearerAuth: [] }],
+        responses: { 201: { description: 'Income records imported' } },
+      },
+    },
+    '/api/expenses/export': {
+      get: {
+        tags: ['Expenses'],
+        summary: 'Export filtered expense records as CSV',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'CSV stream returned' } },
+      },
+    },
+    '/api/expenses/import': {
+      post: {
+        tags: ['Expenses'],
+        summary: 'Import expense records from CSV payload',
+        security: [{ bearerAuth: [] }],
+        responses: { 201: { description: 'Expense records imported' } },
+      },
+    },
+    '/api/goals': {
+      get: {
+        tags: ['Goals'],
+        summary: 'List savings goals and aggregate goal progress',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Goals retrieved' } },
+      },
+      post: {
+        tags: ['Goals'],
+        summary: 'Create a savings goal',
+        security: [{ bearerAuth: [] }],
+        responses: { 201: { description: 'Goal created' } },
+      },
+    },
+    '/api/goals/{id}/contribute': {
+      post: {
+        tags: ['Goals'],
+        summary: 'Contribute funds to a savings goal and emit milestone alerts',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Contribution recorded' } },
+      },
+    },
+    '/api/notifications/check-alerts': {
+      post: {
+        tags: ['Notifications'],
+        summary: 'Evaluate upcoming recurring payments and low balance thresholds',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Alerts evaluated' } },
+      },
+    },
+    '/api/reports/monthly': {
+      get: {
+        tags: ['Reports'],
+        summary: 'Get structured monthly financial summary JSON report',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'month', in: 'query', schema: { type: 'string', example: '2026-12' } }],
+        responses: { 200: { description: 'Monthly report retrieved' } },
+      },
+    },
+    '/api/reports/monthly/pdf': {
+      get: {
+        tags: ['Reports'],
+        summary: 'Download monthly financial statement as PDF',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'month', in: 'query', schema: { type: 'string', example: '2026-12' } }],
+        responses: { 200: { description: 'PDF stream returned' } },
+      },
+    },
+    '/api/reports/monthly/csv': {
+      get: {
+        tags: ['Reports'],
+        summary: 'Download monthly transactions and summary as CSV',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'month', in: 'query', schema: { type: 'string', example: '2026-12' } }],
+        responses: { 200: { description: 'CSV stream returned' } },
+      },
+    },
   },
 };
 

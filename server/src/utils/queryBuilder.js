@@ -1,7 +1,8 @@
 const { getMonthDateRange } = require('../helpers/dateHelper');
 
 function buildTransactionFilter(userId, queryParams = {}) {
-  const { search, category, month, startDate, endDate, minAmount, maxAmount } = queryParams;
+  const { search, category, tag, isRecurring, month, startDate, endDate, minAmount, maxAmount } =
+    queryParams;
   const filter = { user: userId };
 
   if (search && search.trim()) {
@@ -10,11 +11,23 @@ function buildTransactionFilter(userId, queryParams = {}) {
       { title: { $regex: escaped, $options: 'i' } },
       { description: { $regex: escaped, $options: 'i' } },
       { notes: { $regex: escaped, $options: 'i' } },
+      { tags: { $regex: escaped, $options: 'i' } },
     ];
   }
 
   if (category && category !== 'All') {
     filter.category = category;
+  }
+
+  if (tag && tag.trim() && tag !== 'All') {
+    const escapedTag = tag.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    filter.tags = { $regex: `^${escapedTag}$`, $options: 'i' };
+  }
+
+  if (isRecurring === 'true' || isRecurring === true) {
+    filter.isRecurring = true;
+  } else if (isRecurring === 'false' || isRecurring === false) {
+    filter.isRecurring = false;
   }
 
   if (minAmount !== undefined || maxAmount !== undefined) {

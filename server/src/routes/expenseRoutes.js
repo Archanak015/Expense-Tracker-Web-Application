@@ -12,6 +12,9 @@ const router = express.Router();
 
 router.use(protect);
 
+router.get('/export', expenseController.exportExpenses);
+router.post('/import', expenseController.importExpenses);
+
 router
   .route('/')
   .get(expenseController.getExpenses)

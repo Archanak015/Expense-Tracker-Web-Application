@@ -206,8 +206,18 @@ describe('Backend Unit Tests', () => {
         month: '2026-05',
       });
       expect(monthFilter.user).toBe('user1');
-      expect(monthFilter.$or).toHaveLength(3);
+      expect(monthFilter.$or).toHaveLength(4);
       expect(monthFilter.category).toBe('Food & Dining');
+
+      const tagAndRecurring = buildTransactionFilter('user1', {
+        tag: 'infra',
+        isRecurring: 'true',
+      });
+      expect(tagAndRecurring.tags).toBeDefined();
+      expect(tagAndRecurring.isRecurring).toBe(true);
+
+      const nonRecurring = buildTransactionFilter('user1', { isRecurring: 'false' });
+      expect(nonRecurring.isRecurring).toBe(false);
       expect(monthFilter.date.$gte).toEqual(new Date('2026-05-01T00:00:00.000Z'));
       expect(monthFilter.date.$lt).toEqual(new Date('2026-06-01T00:00:00.000Z'));
 
@@ -263,6 +273,79 @@ describe('Backend Unit Tests', () => {
       expect(new ApiError(500, 'Err', 'detail').errors).toEqual(['detail']);
       expect(new Income({ user: '65b1f1e1f1e1f1e1f1e1f1e1', title: 'T', amount: 1, date: null }).monthKey).toBeNull();
       expect(new Expense({ user: '65b1f1e1f1e1f1e1f1e1f1e1', title: 'T', amount: 1, date: null }).monthKey).toBeNull();
+    });
+  });
+
+  describe('Cache, CSV Helper & PDF Builder', () => {
+    it('supports TTL expiration, maxEntries eviction, and prefix invalidation', async () => {
+      const { TtlCache } = require('../../utils/cacheService');
+      const cache = new TtlCache(20, 2);
+      cache.set('u1:a', 1);
+      cache.set('u1:b', 2);
+      expect(cache.get('u1:a')).toBe(1);
+      cache.set('u2:c', 3); // evicts oldest
+      expect(cache.get('u2:c')).toBe(3);
+
+      cache.set('u3:short', 9, 1);
+      await new Promise((r) => setTimeout(r, 15));
+      expect(cache.get('u3:short')).toBeNull();
+
+      cache.invalidatePrefix('u2:');
+      expect(cache.get('u2:c')).toBeNull();
+      cache.clear();
+    });
+
+    it('escapes formula injection, quotes, and parses CSV lines & tags safely', () => {
+      const { escapeCsvCell, serializeCsv, parseCsvText, normalizeTags } = require('../../utils/csvHelper');
+      expect(escapeCsvCell('=SUM(A1)')).toBe("'=SUM(A1)");
+      expect(escapeCsvCell('a,"b"')).toBe('"a,""b"""');
+      expect(escapeCsvCell(null)).toBe('');
+
+      const csv = serializeCsv(
+        [{ label: 'Title', key: 'title' }, { label: 'Amt', value: (r) => r.amt }],
+        [{ title: 'Line 1', amt: 10 }]
+      );
+      expect(csv).toContain('Title,Amt');
+      expect(parseCsvText('')).toEqual([]);
+      expect(parseCsvText('HeaderOnly')).toEqual([]);
+      expect(parseCsvText('Title,Amount\n"Quoted, Item",50')[0].title).toBe('Quoted, Item');
+      expect(normalizeTags(['a', 'b', 'a'])).toEqual(['a', 'b']);
+      expect(normalizeTags('x; y, z')).toEqual(['x', 'y', 'z']);
+      expect(normalizeTags(123)).toEqual([]);
+    });
+
+    it('builds valid empty and multi-page PDF reports', () => {
+      const { buildMonthlyPdfReport } = require('../../utils/pdfReportBuilder');
+      const emptyPdf = buildMonthlyPdfReport({
+        month: '2026-12',
+        generatedAt: '2026-12-17T00:00:00.000Z',
+        userName: '',
+        summary: { totalIncome: 0, totalExpenses: 0, netSavings: 0, savingsRate: 0, currentBalance: 0, transactionCount: 0 },
+        budgets: [],
+        topCategories: [],
+        goals: [],
+        transactions: [],
+      }).toString('utf8');
+      expect(emptyPdf.startsWith('%PDF-1.4')).toBe(true);
+
+      const bigTransactions = Array.from({ length: 40 }, (_, i) => ({
+        date: '2026-12-01',
+        type: i % 2 === 0 ? 'expense' : 'income',
+        category: 'General',
+        title: `Item (No. ${i + 1})`,
+        amount: 25,
+      }));
+      const multiPagePdf = buildMonthlyPdfReport({
+        month: '2026-12',
+        generatedAt: '2026-12-17T00:00:00.000Z',
+        userName: 'Alex Mercer',
+        summary: { totalIncome: 500, totalExpenses: 600, netSavings: -100, savingsRate: -20, currentBalance: -100, transactionCount: 30 },
+        budgets: [{ category: 'General', name: 'Cap', spent: 600, limit: 500, usagePercentage: 120, status: 'exceeded' }],
+        topCategories: [{ category: 'General', total: 600, percentage: 100, count: 15 }],
+        goals: [{ title: 'Reserve', status: 'active', currentAmount: 100, targetAmount: 1000, completionPercentage: 10 }],
+        transactions: bigTransactions,
+      }).toString('utf8');
+      expect(multiPagePdf).toContain('/Count 2');
     });
   });
 });

@@ -537,4 +537,190 @@ describe('Expense Tracker REST API Integration Tests', () => {
         .expect(400);
     });
   });
+
+  describe('Goals, Reports, CSV Import/Export, Recurring/LowBalance Alerts & Yearly Analytics', () => {
+    it('supports tags, recurring schedules, CSV import/export, alerts scan, goals milestones, yearly analytics, and PDF/CSV reports', async () => {
+      const { token } = await registerTestUser({ name: 'Platform Tester' });
+      const { token: otherToken } = await registerTestUser({ name: 'Other User' });
+      const currentMonth = new Date().toISOString().slice(0, 7);
+      const soonDate = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString();
+
+      // Create income and expense with tags + recurring schedule
+      const incRes = await request(app)
+        .post('/api/income')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          title: 'Salary Payout',
+          amount: 1000,
+          category: 'Salary',
+          tags: ['payroll', 'primary'],
+          isRecurring: true,
+          recurringFrequency: 'monthly',
+          nextRecurringDate: soonDate,
+        });
+      expect(incRes.status).toBe(201);
+      expect(incRes.body.data.tags).toEqual(['payroll', 'primary']);
+
+      const expRes = await request(app)
+        .post('/api/expenses')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          title: 'Cloud Server',
+          amount: 950,
+          category: 'Utilities & Bills',
+          paymentMethod: 'Card',
+          tags: ['infra', 'recurring'],
+          isRecurring: true,
+          recurringFrequency: 'monthly',
+          nextRecurringDate: soonDate,
+        });
+      expect(expRes.status).toBe(201);
+
+      // Filter by tag & isRecurring
+      const tagFilterRes = await request(app)
+        .get('/api/expenses?tag=infra&isRecurring=true')
+        .set('Authorization', `Bearer ${token}`);
+      expect(tagFilterRes.status).toBe(200);
+      expect(tagFilterRes.body.data.length).toBe(1);
+
+      // CSV Export + Import (income & expense)
+      const expCsvRes = await request(app)
+        .get('/api/expenses/export')
+        .set('Authorization', `Bearer ${token}`);
+      expect(expCsvRes.status).toBe(200);
+      expect(expCsvRes.text).toContain('Cloud Server');
+
+      const incCsvRes = await request(app)
+        .get('/api/income/export')
+        .set('Authorization', `Bearer ${token}`);
+      expect(incCsvRes.status).toBe(200);
+      expect(incCsvRes.text).toContain('Salary Payout');
+
+      const impIncRes = await request(app)
+        .post('/api/income/import')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ csv: 'Title,Amount,Category,Date,Tags\nBonus,300,Bonus,2026-12-01,reward' });
+      expect(impIncRes.status).toBe(201);
+      expect(impIncRes.body.data.importedCount).toBe(1);
+
+      const impExpRes = await request(app)
+        .post('/api/expenses/import')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ csv: 'Title,Amount,Category,Payment Method,Date,Tags\nTeam Lunch,45,Food & Dining,Card,2026-12-02,meal' });
+      expect(impExpRes.status).toBe(201);
+      expect(impExpRes.body.data.importedCount).toBe(1);
+
+      // Invalid CSV rejection
+      await request(app)
+        .post('/api/expenses/import')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ csv: 'Title,Amount' })
+        .expect(400);
+
+      // Check financial alerts endpoint (recurring_due + low_balance)
+      const alertScan = await request(app)
+        .post('/api/notifications/check-alerts')
+        .set('Authorization', `Bearer ${token}`);
+      expect(alertScan.status).toBe(200);
+
+      const notifList = await request(app)
+        .get('/api/notifications')
+        .set('Authorization', `Bearer ${token}`);
+      expect(notifList.status).toBe(200);
+      expect(notifList.body.data.some((n) => n.type === 'recurring_due')).toBe(true);
+
+      // Savings Goals CRUD & Milestones
+      const goalCreate = await request(app)
+        .post('/api/goals')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          title: 'Emergency Fund',
+          targetAmount: 1000,
+          currentAmount: 200,
+          targetDate: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString(),
+          category: 'Reserve',
+        });
+      expect(goalCreate.status).toBe(201);
+      const goalId = goalCreate.body.data._id;
+      expect(goalCreate.body.data.completionPercentage).toBe(20);
+
+      const goalList = await request(app)
+        .get('/api/goals?status=active')
+        .set('Authorization', `Bearer ${token}`);
+      expect(goalList.status).toBe(200);
+      expect(goalList.body.data.length).toBe(1);
+
+      await request(app)
+        .get(`/api/goals/${goalId}`)
+        .set('Authorization', `Bearer ${otherToken}`)
+        .expect(403);
+
+      // Contribute 400 -> 60% -> 50% milestone alert
+      const contrib1 = await request(app)
+        .post(`/api/goals/${goalId}/contribute`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ amount: 400 });
+      expect(contrib1.status).toBe(200);
+      expect(contrib1.body.data.completionPercentage).toBe(60);
+      expect(contrib1.body.alerts.some((a) => a.type === 'goal_milestone')).toBe(true);
+
+      // Contribute 400 -> 100% -> completed
+      const contrib2 = await request(app)
+        .post(`/api/goals/${goalId}/contribute`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ amount: 400 });
+      expect(contrib2.status).toBe(200);
+      expect(contrib2.body.data.status).toBe('completed');
+
+      await request(app)
+        .put(`/api/goals/${goalId}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ notes: 'Funded cleanly' })
+        .expect(200);
+
+      // Yearly analytics & Dashboard insights
+      const yearlyRes = await request(app)
+        .get('/api/analytics/yearly?years=3')
+        .set('Authorization', `Bearer ${token}`);
+      expect(yearlyRes.status).toBe(200);
+      expect(yearlyRes.body.data.length).toBe(3);
+
+      const dashRes = await request(app)
+        .get(`/api/analytics/dashboard?month=${currentMonth}`)
+        .set('Authorization', `Bearer ${token}`);
+      expect(dashRes.status).toBe(200);
+      expect(Array.isArray(dashRes.body.data.insights)).toBe(true);
+      expect(dashRes.body.data.goalsSummary.completedCount).toBe(1);
+
+      // Reports: JSON Summary, PDF Binary, CSV Stream
+      const repJson = await request(app)
+        .get(`/api/reports/monthly?month=${currentMonth}`)
+        .set('Authorization', `Bearer ${token}`);
+      expect(repJson.status).toBe(200);
+      expect(repJson.body.data.summary.totalIncome).toBeGreaterThanOrEqual(1000);
+
+      const repPdf = await request(app)
+        .get(`/api/reports/monthly/pdf?month=${currentMonth}`)
+        .set('Authorization', `Bearer ${token}`);
+      expect(repPdf.status).toBe(200);
+      expect(repPdf.headers['content-type']).toContain('application/pdf');
+      expect(repPdf.body.toString('utf8', 0, 8)).toBe('%PDF-1.4');
+
+      const repCsv = await request(app)
+        .get(`/api/reports/monthly/csv?month=${currentMonth}`)
+        .set('Authorization', `Bearer ${token}`);
+      expect(repCsv.status).toBe(200);
+      expect(repCsv.headers['content-type']).toContain('text/csv');
+
+      // Delete goal & 404 verification
+      await request(app)
+        .delete(`/api/goals/${goalId}`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      await request(app)
+        .get(`/api/goals/${goalId}`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(404);
+    });
+  });
 });

@@ -7,6 +7,7 @@ const router = express.Router();
 router.use(protect);
 
 router.get('/monthly', analyticsController.getMonthly);
+router.get('/yearly', analyticsController.getYearly);
 router.get('/category', analyticsController.getCategories);
 router.get('/categories', analyticsController.getCategories);
 router.get('/income-vs-expense', analyticsController.getIncomeVsExpense);

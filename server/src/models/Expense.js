@@ -4,6 +4,7 @@ const {
   positiveAmountField,
   validDateField,
   categoryRefField,
+  sharedTransactionMetaFields,
   attachTransactionBehaviors,
 } = require('./sharedFields');
 
@@ -51,6 +52,7 @@ const expenseSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    ...sharedTransactionMetaFields(),
   },
   {
     timestamps: true,

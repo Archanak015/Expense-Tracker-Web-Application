@@ -3,6 +3,21 @@ const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
 const { authorizeOwnership } = require('../middleware/authMiddleware');
 const { sendSuccess } = require('../helpers/responseHelper');
+const { evaluateFinancialAlerts } = require('../services/financialAlertService');
+
+exports.checkAlerts = asyncHandler(async (req, res) => {
+  const created = await evaluateFinancialAlerts(req.user._id);
+  const unreadCount = await Notification.countDocuments({ user: req.user._id, isRead: false });
+
+  return sendSuccess(res, {
+    message:
+      created.length > 0
+        ? `Generated ${created.length} new financial alert(s)`
+        : 'All recurring payments and balances checked',
+    data: created,
+    extra: { unreadCount },
+  });
+});
 
 exports.getNotifications = asyncHandler(async (req, res) => {
   const filter = { user: req.user._id };

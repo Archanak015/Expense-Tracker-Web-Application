@@ -34,7 +34,19 @@ const PAYMENT_METHODS = ['Card', 'Cash', 'Bank Transfer', 'UPI', 'Wallet', 'Othe
 
 const CATEGORY_TYPES = ['income', 'expense'];
 
-const NOTIFICATION_TYPES = ['budget_warning', 'budget_exceeded', 'info', 'security'];
+const NOTIFICATION_TYPES = [
+  'budget_warning',
+  'budget_exceeded',
+  'recurring_due',
+  'low_balance',
+  'goal_milestone',
+  'info',
+  'security',
+];
+
+const RECURRING_FREQUENCIES = ['none', 'daily', 'weekly', 'monthly', 'yearly'];
+
+const GOAL_STATUSES = ['active', 'completed', 'paused'];
 
 const BUDGET_STATUS = {
   OK: 'ok',
@@ -83,6 +95,8 @@ module.exports = {
   PAYMENT_METHODS,
   CATEGORY_TYPES,
   NOTIFICATION_TYPES,
+  RECURRING_FREQUENCIES,
+  GOAL_STATUSES,
   BUDGET_STATUS,
   HTTP_STATUS,
   DEFAULT_CATEGORIES,

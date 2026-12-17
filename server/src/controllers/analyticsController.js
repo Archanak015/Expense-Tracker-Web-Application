@@ -2,6 +2,7 @@ const asyncHandler = require('../utils/asyncHandler');
 const { sendSuccess } = require('../helpers/responseHelper');
 const {
   getMonthlyAnalytics,
+  getYearlyComparison,
   getCategoryAnalytics,
   getIncomeVsExpenseAnalytics,
   getSavingsTrendAnalytics,
@@ -14,6 +15,15 @@ exports.getMonthly = asyncHandler(async (req, res) => {
   const data = await getMonthlyAnalytics(req.user._id, months);
   return sendSuccess(res, {
     message: 'Monthly analytics retrieved successfully',
+    data,
+  });
+});
+
+exports.getYearly = asyncHandler(async (req, res) => {
+  const years = Math.min(10, Math.max(1, Number(req.query.years) || 3));
+  const data = await getYearlyComparison(req.user._id, years);
+  return sendSuccess(res, {
+    message: 'Yearly comparison analytics retrieved successfully',
     data,
   });
 });

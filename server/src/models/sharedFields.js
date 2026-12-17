@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { RECURRING_FREQUENCIES } = require('../constants');
 const { toMonthKey } = require('../helpers/dateHelper');
 
 /**
@@ -38,10 +39,40 @@ function categoryRefField() {
   };
 }
 
+function sharedTransactionMetaFields() {
+  return {
+    tags: {
+      type: [
+        {
+          type: String,
+          trim: true,
+          maxlength: [24, 'Tag cannot exceed 24 characters'],
+        },
+      ],
+      default: [],
+      validate: {
+        validator: (arr) => !Array.isArray(arr) || arr.length <= 10,
+        message: 'A transaction cannot have more than 10 tags',
+      },
+    },
+    recurringFrequency: {
+      type: String,
+      enum: RECURRING_FREQUENCIES,
+      default: 'none',
+    },
+    nextRecurringDate: {
+      type: Date,
+      default: null,
+    },
+  };
+}
+
 function attachTransactionBehaviors(schema) {
   schema.index({ user: 1, date: -1 });
   schema.index({ user: 1, category: 1, date: -1 });
   schema.index({ user: 1, amount: -1 });
+  schema.index({ user: 1, tags: 1 });
+  schema.index({ user: 1, isRecurring: 1, nextRecurringDate: 1 });
   schema.index(
     { title: 'text', description: 'text', notes: 'text', category: 'text' },
     {
@@ -55,6 +86,15 @@ function attachTransactionBehaviors(schema) {
       this.title = this.description.slice(0, 120);
     } else if (this.title && !this.description) {
       this.description = this.title;
+    }
+    if (Array.isArray(this.tags)) {
+      this.tags = [...new Set(this.tags.map((t) => String(t).trim()).filter(Boolean))];
+    }
+    if (this.isRecurring && (!this.recurringFrequency || this.recurringFrequency === 'none')) {
+      this.recurringFrequency = 'monthly';
+    }
+    if (!this.isRecurring && this.recurringFrequency && this.recurringFrequency !== 'none') {
+      this.isRecurring = true;
     }
     return next();
   });
@@ -87,5 +127,6 @@ module.exports = {
   positiveAmountField,
   validDateField,
   categoryRefField,
+  sharedTransactionMetaFields,
   attachTransactionBehaviors,
 };

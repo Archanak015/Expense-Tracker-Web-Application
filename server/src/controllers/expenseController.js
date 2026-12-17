@@ -9,6 +9,9 @@ const {
   updateOwnedRecord,
   deleteOwnedRecord,
 } = require('../services/databaseService');
+const { normalizeTags } = require('../utils/csvHelper');
+const { exportTransactionsCsv, importTransactionsFromCsv } = require('../services/transactionCsvService');
+const { evaluateFinancialAlerts } = require('../services/financialAlertService');
 
 const CATEGORY_POPULATE = { path: 'categoryRef', select: 'name icon color type' };
 const UPDATABLE_EXPENSE_FIELDS = [
@@ -19,7 +22,10 @@ const UPDATABLE_EXPENSE_FIELDS = [
   'paymentMethod',
   'date',
   'notes',
+  'tags',
   'isRecurring',
+  'recurringFrequency',
+  'nextRecurringDate',
 ];
 
 exports.getExpenses = asyncHandler(async (req, res) => {
@@ -55,8 +61,19 @@ exports.getExpenseById = asyncHandler(async (req, res) => {
 });
 
 exports.createExpense = asyncHandler(async (req, res) => {
-  const { title, description, amount, category, paymentMethod, date, notes, isRecurring } =
-    req.body;
+  const {
+    title,
+    description,
+    amount,
+    category,
+    paymentMethod,
+    date,
+    notes,
+    tags,
+    isRecurring,
+    recurringFrequency,
+    nextRecurringDate,
+  } = req.body;
 
   const { expense, alerts } = await createExpenseWithBudgetSync(req.user._id, {
     title,
@@ -66,34 +83,44 @@ exports.createExpense = asyncHandler(async (req, res) => {
     paymentMethod: paymentMethod || 'Card',
     date: date || new Date(),
     notes: notes || '',
+    tags: normalizeTags(tags),
     isRecurring: Boolean(isRecurring),
+    recurringFrequency: recurringFrequency || (isRecurring ? 'monthly' : 'none'),
+    nextRecurringDate: nextRecurringDate || null,
   });
+
+  const financialAlerts = await evaluateFinancialAlerts(req.user._id);
 
   return sendSuccess(res, {
     statusCode: 201,
     message: 'Expense added successfully',
     data: expense,
-    extra: { alerts },
+    extra: { alerts: [...alerts, ...financialAlerts] },
   });
 });
 
 exports.updateExpense = asyncHandler(async (req, res) => {
+  const payload = { ...req.body };
+  if (payload.tags !== undefined) {
+    payload.tags = normalizeTags(payload.tags);
+  }
   const expense = await updateOwnedRecord(
     Expense,
     req.params.id,
     req.user._id,
-    req.body,
+    payload,
     UPDATABLE_EXPENSE_FIELDS,
     'Expense record',
     { categoryType: 'expense' }
   );
 
   const alerts = await evaluateBudgetAlerts(req.user._id, expense.date, expense.category);
+  const financialAlerts = await evaluateFinancialAlerts(req.user._id);
 
   return sendSuccess(res, {
     message: 'Expense updated successfully',
     data: expense,
-    extra: { alerts },
+    extra: { alerts: [...alerts, ...financialAlerts] },
   });
 });
 
@@ -102,5 +129,22 @@ exports.deleteExpense = asyncHandler(async (req, res) => {
   return sendSuccess(res, {
     message: 'Expense deleted successfully',
     data: {},
+  });
+});
+
+exports.exportExpenses = asyncHandler(async (req, res) => {
+  const csv = await exportTransactionsCsv(Expense, req.user._id, req.query, 'expense');
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="expenses-export.csv"');
+  return res.status(200).send(csv);
+});
+
+exports.importExpenses = asyncHandler(async (req, res) => {
+  const result = await importTransactionsFromCsv(Expense, req.user._id, req.body.csv, 'expense');
+  const financialAlerts = await evaluateFinancialAlerts(req.user._id);
+  return sendSuccess(res, {
+    statusCode: 201,
+    message: `Imported ${result.importedCount} expense records`,
+    data: { ...result, alertsCount: financialAlerts.length },
   });
 });
