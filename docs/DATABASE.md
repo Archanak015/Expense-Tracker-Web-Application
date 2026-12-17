@@ -13,10 +13,11 @@ User (1) ──────< (N) Category
   │                   ├──< Income (categoryRef)
   │                   ├──< Expense (categoryRef)
   │                   └──< Budget (categoryRef)
-  ├──────< (N) Income
-  ├──────< (N) Expense
+  ├──────< (N) Income (tags, recurringFrequency, nextRecurringDate)
+  ├──────< (N) Expense (tags, recurringFrequency, nextRecurringDate)
   ├──────< (N) Budget
-  └──────< (N) Notification
+  ├──────< (N) Goal (targetAmount, currentAmount, milestonesNotified)
+  └──────< (N) Notification (budget_warning, budget_exceeded, recurring_due, low_balance, goal_milestone)
 ```
 
 ---
@@ -29,6 +30,7 @@ User (1) ──────< (N) Category
 | `income` | `user` -> `User`, `categoryRef` -> `Category` | `title`, `description`, `amount` (>0), `category`, `source`, `date`, `notes`, `isRecurring` |
 | `expenses` | `user` -> `User`, `categoryRef` -> `Category` | `title`, `description`, `amount` (>0), `category`, `paymentMethod`, `date`, `notes`, `isRecurring` |
 | `budgets` | `user` -> `User`, `categoryRef` -> `Category` | `name`, `month` (`YYYY-MM`), `startDate`, `endDate`, `category`, `limit`, `remainingBudget`, `usagePercentage`, `alertThreshold` |
+| `goals` | `user` -> `User` | `title`, `targetAmount`, `currentAmount`, `targetDate`, `category`, `status`, `notes`, `milestonesNotified` |
 | `categories` | `user` -> `User` | `name`, `type` (`income` / `expense`), `icon`, `color` (hex), `isDefault` |
 | `notifications` | `user` -> `User` | `title`, `message`, `type`, `isRead`, `readAt`, `metadata` |
 

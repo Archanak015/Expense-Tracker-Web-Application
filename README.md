@@ -37,10 +37,10 @@ FinPulse enables individuals and professionals to securely manage personal finan
 
 ### Key Capabilities
 - **Authentication & Security**: JWT (`HttpOnly` cookies + Bearer tokens), `bcryptjs` password hashing, token revocation on logout, forgot/reset password flow, Helmet, CORS allowlist, rate limiting, MongoDB NoSQL injection sanitization, XSS protection, and `express-validator`.
-- **Financial Dashboard**: Real-time monthly summary cards (Current Balance, Total Income, Total Expenses, Net Savings & Rate), budget progress bars, recent transactions, and interactive charts.
-- **Income & Expense Management**: Full CRUD, search, category/date/month filtering, sorting, pagination, and one-click CSV report export.
-- **Smart Budgets & Alerts**: Monthly category/overall spending caps with automated threshold notifications (`80%` warning & `100%` exceeded).
-- **Analytics**: Interactive Bar, Line, Pie (Recharts), and Doughnut (Chart.js) charts plus monthly financial statements.
+- **Financial Dashboard & Insights**: Real-time monthly summary cards (Current Balance, Total Income, Total Expenses, Net Cash Flow, Savings & Rate), budget progress bars, goals snapshot, recent transactions, and rule-based financial insights.
+- **Transactions (Income & Expenses)**: Full CRUD, custom tags, recurring schedules (`daily`/`weekly`/`monthly`/`yearly`), search, category/tag/recurring/date/month filtering, sorting, pagination, plus CSV import and export.
+- **Smart Budgets & Alert Engine**: Monthly category/overall spending caps with automated threshold notifications (`80%` warning, `100%` exceeded), upcoming recurring payment reminders, low balance warnings, and goal milestone alerts.
+- **Savings Goals & Reports**: Track savings goals with target dates, contribution tracking, completion percentage, interactive analytics (monthly, yearly comparison, category breakdown, savings rate), and downloadable monthly PDF & CSV financial statements.
 - **User Profile**: Account customization, multi-currency support (`USD`, `EUR`, `GBP`, `INR`, `CAD`, `AUD`, `JPY`), password management, and avatar upload.
 
 ---
@@ -65,7 +65,7 @@ flowchart TB
 | :--- | :--- |
 | **Frontend** | React 19, Vite, TypeScript, Tailwind CSS, Axios, React Router v7, React Hook Form, Recharts, Chart.js (`react-chartjs-2`), Context API, Lucide Icons |
 | **Backend** | Node.js, Express.js, Mongoose ODM, JWT, bcryptjs, Helmet, CORS, Morgan, Express Validator, Express Rate Limit, Express Mongo Sanitize, Multer, `prom-client` |
-| **Database** | MongoDB Atlas / MongoDB 7.0 (`Users`, `Income`, `Expenses`, `Budgets`, `Categories`, `Notifications`) |
+| **Database** | MongoDB Atlas / MongoDB 7.0 (`Users`, `Income`, `Expenses`, `Budgets`, `Goals`, `Categories`, `Notifications`) |
 | **Testing** | Jest, Supertest, `mongodb-memory-server`, Vitest, React Testing Library, Playwright |
 | **DevOps & Cloud** | Docker, Docker Compose, NGINX, Kubernetes, Minikube, HPA, Ansible, GitHub Actions, Jenkins, Vercel, Render |
 | **Monitoring** | Prometheus, Grafana, Structured JSON Logs, `/api/health` & `/metrics` |

@@ -35,8 +35,14 @@ server/
 ## Database Collections
 
 - **Users**: Identity, hashed password, currency preference, monthly savings goal, avatar URL, reset tokens.
-- **Income**: User-scoped inflows indexed by `{ user, date }` and `{ user, category }`.
-- **Expenses**: User-scoped outflows with payment method, indexed by `{ user, date }` and `{ user, category }`.
+- **Income**: User-scoped inflows with tags and recurring schedules, indexed by `{ user, date }`, `{ user, category }`, and `{ user, tags }`.
+- **Expenses**: User-scoped outflows with payment method, tags, and recurring schedules, indexed by `{ user, date }`, `{ user, category }`, and `{ user, tags }`.
 - **Budgets**: Monthly spending caps per category or `Overall`, with configurable alert thresholds (`10%-100%`).
+- **Goals**: Savings goals tracking `targetAmount`, `currentAmount`, `targetDate`, completion percentage, and notified milestones.
 - **Categories**: Default seeded and custom user-created income/expense categories.
-- **Notifications**: Budget threshold warnings, exceeded alerts, and security/system alerts.
+- **Notifications**: Budget threshold warnings, exceeded alerts, upcoming recurring payment alerts, low balance warnings, goal milestones, and security alerts.
+
+## Performance, Caching & Reporting
+
+- **In-Memory TTL Analytics Cache** (`server/src/utils/cacheService.js`): Caches dashboard summaries, monthly/yearly comparisons, and category breakdowns per `userId`, invalidating immediately on any income, expense, budget, or goal mutation.
+- **PDF & CSV Reporting Engine** (`server/src/utils/pdfReportBuilder.js`, `server/src/utils/csvHelper.js`): Generates formula-injection-safe CSV exports/imports and zero-dependency `%PDF-1.4` monthly financial statements.

@@ -78,13 +78,43 @@ All protected routes require either:
 
 | Method | Endpoint | Auth | Query |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/analytics/dashboard` | Protected | `?month=YYYY-MM` — summary metrics, budget progress, recent transactions, trends |
+| `GET` | `/api/analytics/dashboard` | Protected | `?month=YYYY-MM` — summary metrics, budget progress, recent transactions, financial insights, goals snapshot |
 | `GET` | `/api/analytics/monthly` | Protected | `?months=6` — monthly income, expenses, and net savings series |
+| `GET` | `/api/analytics/yearly` | Protected | `?years=3` — multi-year income, expense, savings, and savings rate comparison |
 | `GET` | `/api/analytics/categories` | Protected | `?month=YYYY-MM` — expense and income breakdown by category |
+
+---
+
+## CSV Import & Export
+
+- `GET /api/income/export`, `POST /api/income/import` (`{ csv }`)
+- `GET /api/expenses/export`, `POST /api/expenses/import` (`{ csv }`)
+
+---
+
+## Savings Goals (`/api/goals`)
+
+| Method | Endpoint | Auth | Query / Body |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/goals` | Protected | `?status=active\|completed\|paused` |
+| `POST` | `/api/goals` | Protected | `{ title, targetAmount, currentAmount?, targetDate, category?, notes? }` |
+| `PUT` | `/api/goals/:id` | Protected | Partial goal update |
+| `POST` | `/api/goals/:id/contribute` | Protected | `{ amount }` — updates progress & generates 50%/75%/100% milestone alerts |
+| `DELETE` | `/api/goals/:id` | Protected | Deletes savings goal |
+
+---
+
+## Monthly Reports (`/api/reports`)
+
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/reports/monthly?month=YYYY-MM` | Protected | Monthly JSON financial summary, budget status, top categories, goals, transactions |
+| `GET` | `/api/reports/monthly/pdf?month=YYYY-MM` | Protected | Printable PDF financial statement (`application/pdf`) |
+| `GET` | `/api/reports/monthly/csv?month=YYYY-MM` | Protected | Monthly transactions CSV export (`text/csv`) |
 
 ---
 
 ## Categories & Notifications
 
 - `GET /api/categories?type=income|expense`, `POST /api/categories`, `DELETE /api/categories/:id`
-- `GET /api/notifications?unread=true`, `PATCH /api/notifications/:id/read`, `PATCH /api/notifications/read-all`, `DELETE /api/notifications/:id`
+- `GET /api/notifications?unread=true`, `POST /api/notifications/check-alerts`, `PATCH /api/notifications/:id/read`, `PATCH /api/notifications/read-all`, `DELETE /api/notifications/:id`
