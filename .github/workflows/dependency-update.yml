@@ -1,0 +1,31 @@
+name: Dependency Updates & Hygiene Check
+
+on:
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-outdated:
+    name: Inspect Outdated Dependencies (Server & Client)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies & report outdated packages
+        run: |
+          npm --prefix server ci
+          npm --prefix client ci
+          echo "=== Server Outdated ==="
+          npm --prefix server outdated || true
+          echo "=== Client Outdated ==="
+          npm --prefix client outdated || true

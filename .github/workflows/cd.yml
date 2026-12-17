@@ -1,0 +1,182 @@
+name: Continuous Deployment (CD)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      target_environment:
+        description: Target deployment environment
+        required: true
+        default: production
+        type: choice
+        options:
+          - staging
+          - production
+
+concurrency:
+  group: cd-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+  deployments: write
+
+env:
+  GHCR_REGISTRY: ghcr.io
+  OWNER_LC: ${{ github.repository_owner }}
+  IMAGE_TAG: sha-${{ github.sha }}
+
+jobs:
+  build-and-push-registry:
+    name: Build & Push Production Images
+    runs-on: ubuntu-24.04
+    outputs:
+      short_sha: ${{ steps.meta.outputs.short_sha }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compute short commit SHA tag
+        id: meta
+        run: echo "short_sha=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry (GHCR)
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.GHCR_REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Log in to Docker Hub (when configured)
+        if: ${{ secrets.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN != '' }}
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build & Push Backend Image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./server
+          file: docker/backend/Dockerfile
+          push: true
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+          tags: |
+            ${{ env.GHCR_REGISTRY }}/${{ env.OWNER_LC }}/expense-tracker-server:latest
+            ${{ env.GHCR_REGISTRY }}/${{ env.OWNER_LC }}/expense-tracker-server:${{ github.sha }}
+
+      - name: Build & Push Frontend Image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./client
+          file: docker/frontend/Dockerfile
+          push: true
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
+          tags: |
+            ${{ env.GHCR_REGISTRY }}/${{ env.OWNER_LC }}/expense-tracker-client:latest
+            ${{ env.GHCR_REGISTRY }}/${{ env.OWNER_LC }}/expense-tracker-client:${{ github.sha }}
+
+      - name: Build & Push NGINX Edge Proxy Image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./nginx
+          file: docker/nginx/Dockerfile
+          push: true
+          cache-from: type=gha,scope=nginx
+          cache-to: type=gha,mode=max,scope=nginx
+          tags: |
+            ${{ env.GHCR_REGISTRY }}/${{ env.OWNER_LC }}/expense-tracker-nginx:latest
+            ${{ env.GHCR_REGISTRY }}/${{ env.OWNER_LC }}/expense-tracker-nginx:${{ github.sha }}
+
+  deploy-kubernetes:
+    name: Deploy to Kubernetes with Auto-Rollback
+    runs-on: ubuntu-24.04
+    needs: [build-and-push-registry]
+    environment: ${{ github.event.inputs.target_environment || 'production' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up kubectl
+        uses: azure/setup-kubectl@v4
+        with:
+          version: "v1.34.1"
+
+      - name: Configure Kubernetes cluster credentials
+        if: ${{ secrets.KUBE_CONFIG_DATA != '' }}
+        run: |
+          mkdir -p ~/.kube
+          echo "${{ secrets.KUBE_CONFIG_DATA }}" | base64 -d > ~/.kube/config
+          chmod 600 ~/.kube/config
+
+      - name: Diff, apply Kubernetes resources, verify rollout & auto-rollback on failure
+        if: ${{ secrets.KUBE_CONFIG_DATA != '' }}
+        run: |
+          set -e
+          kubectl apply -f kubernetes/priorityclass.yaml
+          kubectl diff -k kubernetes/ || true
+          kubectl apply -k kubernetes/
+          kubectl -n expense-tracker set image deployment/expense-server \
+            server=${{ env.GHCR_REGISTRY }}/${{ env.OWNER_LC }}/expense-tracker-server:${{ github.sha }}
+          kubectl -n expense-tracker set image deployment/expense-client \
+            client=${{ env.GHCR_REGISTRY }}/${{ env.OWNER_LC }}/expense-tracker-client:${{ github.sha }}
+          if ! (kubectl -n expense-tracker rollout status deployment/expense-server --timeout=180s && \
+                kubectl -n expense-tracker rollout status deployment/expense-client --timeout=180s); then
+            echo "Rollout failed — initiating automatic Kubernetes rollback!"
+            kubectl -n expense-tracker rollout undo deployment/expense-server || true
+            kubectl -n expense-tracker rollout undo deployment/expense-client || true
+            exit 1
+          fi
+
+      - name: Trigger Render & Vercel deployment hooks (when configured)
+        run: |
+          if [ -n "${{ secrets.RENDER_DEPLOY_HOOK_URL }}" ]; then
+            curl -fsS -X POST "${{ secrets.RENDER_DEPLOY_HOOK_URL }}"
+          fi
+          if [ -n "${{ secrets.VERCEL_DEPLOY_HOOK_URL }}" ]; then
+            curl -fsS -X POST "${{ secrets.VERCEL_DEPLOY_HOOK_URL }}"
+          fi
+
+      - name: Run post-deployment live smoke check
+        if: ${{ secrets.PRODUCTION_HEALTH_URL != '' }}
+        run: |
+          for i in $(seq 1 10); do
+            if curl -fsS "${{ secrets.PRODUCTION_HEALTH_URL }}/api/health" | grep -q '"healthy"'; then
+              echo "Production smoke test PASSED"
+              exit 0
+            fi
+            sleep 6
+          done
+          echo "Production health verification failed"
+          exit 1
+
+  notify:
+    name: Deployment Notifications (Slack / Discord)
+    runs-on: ubuntu-24.04
+    needs: [build-and-push-registry, deploy-kubernetes]
+    if: always()
+    steps:
+      - name: Notify Slack Webhook
+        if: ${{ secrets.SLACK_WEBHOOK_URL != '' }}
+        run: |
+          STATUS="SUCCEEDED"
+          if [ "${{ needs.deploy-kubernetes.result }}" != "success" ]; then STATUS="FAILED"; fi
+          curl -fsS -X POST -H 'Content-type: application/json' \
+            --data "{\"text\":\"FinPulse CD Deployment ${STATUS} on ${{ github.ref_name }} (${{ github.sha }})\"}" \
+            "${{ secrets.SLACK_WEBHOOK_URL }}"
+
+      - name: Notify Discord Webhook
+        if: ${{ secrets.DISCORD_WEBHOOK_URL != '' }}
+        run: |
+          STATUS="SUCCEEDED"
+          if [ "${{ needs.deploy-kubernetes.result }}" != "success" ]; then STATUS="FAILED"; fi
+          curl -fsS -X POST -H 'Content-type: application/json' \
+            --data "{\"content\":\"FinPulse CD Deployment **${STATUS}** on \`${{ github.ref_name }}\` (\`${{ github.sha }}\`)\"}" \
+            "${{ secrets.DISCORD_WEBHOOK_URL }}"

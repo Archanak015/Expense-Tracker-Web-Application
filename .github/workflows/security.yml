@@ -1,0 +1,109 @@
+name: DevSecOps Security Scanning
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 3 * * 1"
+
+permissions:
+  contents: read
+  security-events: write
+  pull-requests: read
+
+jobs:
+  npm-audit-and-licenses:
+    name: npm Audit & License Compliance
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Audit production dependencies (server & client)
+        run: |
+          npm --prefix server audit --omit=dev --audit-level=high || true
+          npm --prefix client audit --omit=dev --audit-level=high || true
+          npm --prefix server audit --audit-level=critical || true
+          npm --prefix client audit --audit-level=critical || true
+
+      - name: Generate dependency license inventory
+        run: |
+          npx --yes license-checker --production --summary --csv --out /tmp/server-licenses.csv --start ./server || true
+          npx --yes license-checker --production --summary --csv --out /tmp/client-licenses.csv --start ./client || true
+
+      - name: Upload license audit CSVs
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-licenses
+          path: /tmp/*-licenses.csv
+          if-no-files-found: ignore
+
+  trivy-filesystem-and-sbom:
+    name: Trivy Vulnerability Scan & SBOM Generation
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Trivy filesystem vulnerability & misconfiguration scan
+        uses: aquasecurity/trivy-action@0.29.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          format: sarif
+          output: trivy-results.sarif
+          severity: CRITICAL,HIGH
+          scanners: vuln,misconfig,secret
+
+      - name: Upload Trivy SARIF report to GitHub Security tab
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy-results.sarif
+
+      - name: Generate SPDX Software Bill of Materials (SBOM)
+        uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: spdx-json
+          output-file: expense-tracker-sbom.spdx.json
+
+      - name: Upload SBOM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: spdx-sbom
+          path: expense-tracker-sbom.spdx.json
+
+  secret-scanning:
+    name: Gitleaks Secret Scanning
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout full git history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Scan repository for hardcoded secrets
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  dependency-review:
+    name: Pull Request Dependency Review
+    runs-on: ubuntu-24.04
+    if: github.event_name == 'pull_request'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Review dependency changes for vulnerabilities and disallowed licenses
+        uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high
+          deny-licenses: GPL-3.0, AGPL-3.0
