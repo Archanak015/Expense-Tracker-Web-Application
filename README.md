@@ -1,9 +1,14 @@
 # FinPulse — Enterprise Expense Tracker Web Application
 
-[![CI/CD Pipeline](https://img.shields.io/badge/CI%2FCD-GitHub%20Actions%20%26%20Jenkins-4F46E5?style=flat-square)](.github/workflows/ci-cd.yml)
+[![CI Pipeline](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?style=flat-square&logo=githubactions)](.github/workflows/ci.yml)
+[![CD Pipeline](https://img.shields.io/badge/CD-Automated%20Rollout-10B981?style=flat-square&logo=githubactions)](.github/workflows/cd.yml)
+[![Coverage: 95%+ Gate](https://img.shields.io/badge/Coverage-95%25%2B%20Gate-22C55E?style=flat-square)](#testing-instructions)
+[![Security: CodeQL & Trivy](https://img.shields.io/badge/Security-CodeQL%20%26%20Trivy-EF4444?style=flat-square)](.github/workflows/security.yml)
+[![Docker Multi-Stage](https://img.shields.io/badge/Docker-Multi--Stage%20GHCR-2496ED?style=flat-square&logo=docker)](.github/workflows/docker.yml)
+[![Kubernetes v1.34+](https://img.shields.io/badge/Kubernetes-v1.34%2B-326CE5?style=flat-square&logo=kubernetes)](kubernetes/README.md)
+[![Release Automation](https://img.shields.io/badge/Release-SemVer%20Automated-8B5CF6?style=flat-square)](.github/workflows/release.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-10B981?style=flat-square)](LICENSE)
 [![Stack: MERN + TypeScript](https://img.shields.io/badge/Stack-React%20%7C%20TypeScript%20%7C%20Node.js%20%7C%20MongoDB-0EA5E9?style=flat-square)](#technology-stack)
-[![Containerized: Docker & K8s](https://img.shields.io/badge/DevOps-Docker%20%7C%20Kubernetes%20%7C%20Ansible-F59E0B?style=flat-square)](#docker-setup)
 
 A production-grade full-stack **Expense Tracker Web Application** engineered with clean architecture, security defense-in-depth, automated testing (>= 90% coverage), multi-stage Docker builds, Kubernetes + HPA manifests, Ansible automation, Prometheus/Grafana observability, and CI/CD pipelines.
 
@@ -176,8 +181,10 @@ ansible-playbook -i inventory/production.ini playbooks/site.yml -e @group_vars/v
 
 ## CI/CD Pipeline
 
-- **GitHub Actions** ([`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml)): Runs ESLint, server Jest + Supertest suite, client Vitest + React Testing Library suite, production Vite build, Playwright E2E tests against MongoDB service, multi-stage Docker image builds/pushes to GHCR, and Render/Vercel deploy hooks.
-- **Jenkins** ([`Jenkinsfile`](Jenkinsfile)): Runs parallel lint/test/coverage stages, HTML coverage publishing, Docker build/push, Kubernetes rolling deployment verification, and email notifications.
+See the full DevSecOps & GitOps pipeline guide in [CI-CD.md](CI-CD.md).
+
+- **GitHub Actions** ([`.github/workflows/`](.github/workflows/README.md)): Modular `ci.yml`, `cd.yml`, `docker.yml`, `security.yml` (Trivy, Gitleaks, SPDX SBOM, `npm audit`, Dependency Review), `codeql.yml`, `release.yml`, and `dependency-update.yml` + weekly Dependabot updates.
+- **Jenkins** ([`Jenkinsfile`](Jenkinsfile)): Parallel install, lint/format/typecheck/audit, Jest & Vitest `>=95%` coverage publishing, multi-stage Docker build + Trivy scan, Kubernetes validation & rollout + automatic `kubectl rollout undo`, Email & Slack notifications.
 
 ---
 
