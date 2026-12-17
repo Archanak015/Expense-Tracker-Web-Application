@@ -17,23 +17,9 @@ spec:
         target:
           type: Utilization
           averageUtilization: 70
----
-apiVersion: autoscaling/v2
-kind: HorizontalPodAutoscaler
-metadata:
-  name: expense-client-hpa
-  namespace: expense-tracker
-spec:
-  scaleTargetRef:
-    apiVersion: apps/v1
-    kind: Deployment
-    name: expense-client
-  minReplicas: 2
-  maxReplicas: 6
-  metrics:
     - type: Resource
       resource:
-        name: cpu
+        name: memory
         target:
           type: Utilization
-          averageUtilization: 75
+          averageUtilization: 80

@@ -1,0 +1,32 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: expense-server-pdb
+  namespace: expense-tracker
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: expense-server
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: expense-client-pdb
+  namespace: expense-tracker
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: expense-client
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: nginx-gateway-pdb
+  namespace: expense-tracker
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: nginx-gateway
