@@ -7,7 +7,9 @@ export const UnauthorizedPage: React.FC = () => (
     <div className="mb-4 rounded-full bg-amber-100 p-4 text-amber-600 dark:bg-amber-950 dark:text-amber-400">
       <ShieldAlert className="h-8 w-8" />
     </div>
-    <p className="text-sm font-semibold uppercase tracking-widest text-amber-600">403 Unauthorized</p>
+    <p className="text-sm font-semibold uppercase tracking-widest text-amber-600">
+      403 Unauthorized
+    </p>
     <h1 className="mt-2 text-3xl font-bold text-slate-900 dark:text-white">Access Restricted</h1>
     <p className="mt-2 max-w-md text-sm text-slate-500 dark:text-slate-400">
       You do not have permission to view this resource. Please sign in with an authorized account.

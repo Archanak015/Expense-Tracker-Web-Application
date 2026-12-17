@@ -67,24 +67,17 @@ describe('Expense Tracker REST API Integration Tests', () => {
         .send({ name: 'A', email: 'bad', password: '123' });
       expect(badReg.status).toBe(400);
 
-      const meRes = await request(app)
-        .get('/api/auth/me')
-        .set('Authorization', `Bearer ${token}`);
+      const meRes = await request(app).get('/api/auth/me').set('Authorization', `Bearer ${token}`);
       expect(meRes.status).toBe(200);
       expect(meRes.body.data.user.email).toBe(payload.email.toLowerCase());
 
       // Refresh token rotation
-      const refreshRes = await request(app)
-        .post('/api/auth/refresh-token')
-        .send({ refreshToken });
+      const refreshRes = await request(app).post('/api/auth/refresh-token').send({ refreshToken });
       expect(refreshRes.status).toBe(200);
       expect(refreshRes.body.data.token).toBeDefined();
 
       // Reusing old refresh token fails
-      await request(app)
-        .post('/api/auth/refresh-token')
-        .send({ refreshToken })
-        .expect(401);
+      await request(app).post('/api/auth/refresh-token').send({ refreshToken }).expect(401);
 
       // Missing / invalid refresh token fails
       await request(app).post('/api/auth/refresh-token').send({}).expect(401);
@@ -132,10 +125,7 @@ describe('Expense Tracker REST API Integration Tests', () => {
         .set('Authorization', `Bearer ${token}`)
         .expect(200);
 
-      await request(app)
-        .get('/api/auth/me')
-        .set('Authorization', `Bearer ${token}`)
-        .expect(401);
+      await request(app).get('/api/auth/me').set('Authorization', `Bearer ${token}`).expect(401);
     });
 
     it('rejects unauthenticated access to protected routes', async () => {
@@ -410,16 +400,46 @@ describe('Expense Tracker REST API Integration Tests', () => {
         .expect(200);
 
       // Empty analytics & query filter variants
-      await request(app).get('/api/analytics/dashboard').set('Authorization', `Bearer ${otherToken}`).expect(200);
-      await request(app).get('/api/analytics/monthly').set('Authorization', `Bearer ${otherToken}`).expect(200);
-      await request(app).get('/api/analytics/category').set('Authorization', `Bearer ${otherToken}`).expect(200);
-      await request(app).get('/api/analytics/income-vs-expense').set('Authorization', `Bearer ${otherToken}`).expect(200);
-      await request(app).get('/api/budgets').set('Authorization', `Bearer ${otherToken}`).expect(200);
-      await request(app).get('/api/categories?type=expense').set('Authorization', `Bearer ${token}`).expect(200);
-      await request(app).get('/api/income?sort=oldest').set('Authorization', `Bearer ${token}`).expect(200);
-      await request(app).get('/api/income?sort=lowest').set('Authorization', `Bearer ${token}`).expect(200);
-      await request(app).get(`/api/expenses?month=${month}&sort=highest`).set('Authorization', `Bearer ${token}`).expect(200);
-      await request(app).get('/api/expenses?startDate=2020-01-01&endDate=2030-12-31&sort=lowest').set('Authorization', `Bearer ${token}`).expect(200);
+      await request(app)
+        .get('/api/analytics/dashboard')
+        .set('Authorization', `Bearer ${otherToken}`)
+        .expect(200);
+      await request(app)
+        .get('/api/analytics/monthly')
+        .set('Authorization', `Bearer ${otherToken}`)
+        .expect(200);
+      await request(app)
+        .get('/api/analytics/category')
+        .set('Authorization', `Bearer ${otherToken}`)
+        .expect(200);
+      await request(app)
+        .get('/api/analytics/income-vs-expense')
+        .set('Authorization', `Bearer ${otherToken}`)
+        .expect(200);
+      await request(app)
+        .get('/api/budgets')
+        .set('Authorization', `Bearer ${otherToken}`)
+        .expect(200);
+      await request(app)
+        .get('/api/categories?type=expense')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      await request(app)
+        .get('/api/income?sort=oldest')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      await request(app)
+        .get('/api/income?sort=lowest')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      await request(app)
+        .get(`/api/expenses?month=${month}&sort=highest`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      await request(app)
+        .get('/api/expenses?startDate=2020-01-01&endDate=2030-12-31&sort=lowest')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
 
       // Cross-user 403 checks
       await request(app)
@@ -481,15 +501,45 @@ describe('Expense Tracker REST API Integration Tests', () => {
 
       // Missing-resource 404 checks for PUT/DELETE
       const missingId = new mongoose.Types.ObjectId().toString();
-      await request(app).put(`/api/income/${missingId}`).set('Authorization', `Bearer ${token}`).send({ title: 'X' }).expect(404);
-      await request(app).delete(`/api/income/${missingId}`).set('Authorization', `Bearer ${token}`).expect(404);
-      await request(app).put(`/api/expenses/${missingId}`).set('Authorization', `Bearer ${token}`).send({ title: 'X' }).expect(404);
-      await request(app).delete(`/api/expenses/${missingId}`).set('Authorization', `Bearer ${token}`).expect(404);
-      await request(app).put(`/api/budgets/${missingId}`).set('Authorization', `Bearer ${token}`).send({ limit: 100 }).expect(404);
-      await request(app).delete(`/api/budgets/${missingId}`).set('Authorization', `Bearer ${token}`).expect(404);
-      await request(app).delete(`/api/categories/${missingId}`).set('Authorization', `Bearer ${token}`).expect(404);
-      await request(app).put(`/api/notifications/${missingId}/read`).set('Authorization', `Bearer ${token}`).expect(404);
-      await request(app).delete(`/api/notifications/${missingId}`).set('Authorization', `Bearer ${token}`).expect(404);
+      await request(app)
+        .put(`/api/income/${missingId}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ title: 'X' })
+        .expect(404);
+      await request(app)
+        .delete(`/api/income/${missingId}`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(404);
+      await request(app)
+        .put(`/api/expenses/${missingId}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ title: 'X' })
+        .expect(404);
+      await request(app)
+        .delete(`/api/expenses/${missingId}`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(404);
+      await request(app)
+        .put(`/api/budgets/${missingId}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ limit: 100 })
+        .expect(404);
+      await request(app)
+        .delete(`/api/budgets/${missingId}`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(404);
+      await request(app)
+        .delete(`/api/categories/${missingId}`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(404);
+      await request(app)
+        .put(`/api/notifications/${missingId}/read`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(404);
+      await request(app)
+        .delete(`/api/notifications/${missingId}`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(404);
 
       // Cleanup & 404 checks
       await request(app)
@@ -606,7 +656,9 @@ describe('Expense Tracker REST API Integration Tests', () => {
       const impExpRes = await request(app)
         .post('/api/expenses/import')
         .set('Authorization', `Bearer ${token}`)
-        .send({ csv: 'Title,Amount,Category,Payment Method,Date,Tags\nTeam Lunch,45,Food & Dining,Card,2026-12-02,meal' });
+        .send({
+          csv: 'Title,Amount,Category,Payment Method,Date,Tags\nTeam Lunch,45,Food & Dining,Card,2026-12-02,meal',
+        });
       expect(impExpRes.status).toBe(201);
       expect(impExpRes.body.data.importedCount).toBe(1);
 

@@ -15,7 +15,9 @@ function escapeCsvCell(value) {
 function serializeCsv(headers, rows) {
   const headerLine = headers.map((h) => escapeCsvCell(h.label || h.key)).join(',');
   const bodyLines = rows.map((row) =>
-    headers.map((h) => escapeCsvCell(typeof h.value === 'function' ? h.value(row) : row[h.key])).join(',')
+    headers
+      .map((h) => escapeCsvCell(typeof h.value === 'function' ? h.value(row) : row[h.key]))
+      .join(',')
   );
   return [headerLine, ...bodyLines].join('\n');
 }

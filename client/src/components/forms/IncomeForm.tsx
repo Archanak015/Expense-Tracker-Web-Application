@@ -49,8 +49,11 @@ export const IncomeForm: React.FC<IncomeFormProps> = ({
         date: initialData.date.slice(0, 10),
         notes: initialData.notes || '',
         tagsText: (initialData.tags || []).join(', '),
-        recurringFrequency: initialData.recurringFrequency || (initialData.isRecurring ? 'monthly' : 'none'),
-        nextRecurringDate: initialData.nextRecurringDate ? initialData.nextRecurringDate.slice(0, 10) : '',
+        recurringFrequency:
+          initialData.recurringFrequency || (initialData.isRecurring ? 'monthly' : 'none'),
+        nextRecurringDate: initialData.nextRecurringDate
+          ? initialData.nextRecurringDate.slice(0, 10)
+          : '',
       });
     } else {
       reset({
@@ -67,10 +70,12 @@ export const IncomeForm: React.FC<IncomeFormProps> = ({
     }
   }, [initialData, categories, reset]);
 
-  const categoryOptions = (categories.length ? categories : [{ _id: '1', name: 'Salary' }]).map((c) => ({
-    value: c.name,
-    label: c.name,
-  }));
+  const categoryOptions = (categories.length ? categories : [{ _id: '1', name: 'Salary' }]).map(
+    (c) => ({
+      value: c.name,
+      label: c.name,
+    })
+  );
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -141,7 +146,10 @@ export const IncomeForm: React.FC<IncomeFormProps> = ({
       </div>
 
       <div>
-        <label htmlFor="inc-notes" className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">
+        <label
+          htmlFor="inc-notes"
+          className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200"
+        >
           Notes
         </label>
         <textarea

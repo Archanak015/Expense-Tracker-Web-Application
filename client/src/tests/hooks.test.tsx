@@ -46,9 +46,13 @@ describe('Hooks & Context Providers', () => {
   });
 
   it('throws helpful error when hooks are used outside providers', () => {
-    expect(() => renderHook(() => useAuth())).toThrow('useAuth must be used within an AuthProvider');
+    expect(() => renderHook(() => useAuth())).toThrow(
+      'useAuth must be used within an AuthProvider'
+    );
     expect(() => renderHook(() => useUser())).toThrow('useUser must be used within a UserProvider');
-    expect(() => renderHook(() => useFinance())).toThrow('useFinance must be used within a FinanceProvider');
+    expect(() => renderHook(() => useFinance())).toThrow(
+      'useFinance must be used within a FinanceProvider'
+    );
   });
 
   it('exercises useUser and useFinance contexts including refresh, profile, and account delete', async () => {

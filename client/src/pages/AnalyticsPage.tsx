@@ -9,7 +9,12 @@ import {
 } from '../types';
 import { useAuth } from '../hooks/useAuth';
 import { useNotifications } from '../context/NotificationContext';
-import { exportRowsToCsv, formatCurrency, formatMonthLabel, getCurrentMonthKey } from '../utils/formatters';
+import {
+  exportRowsToCsv,
+  formatCurrency,
+  formatMonthLabel,
+  getCurrentMonthKey,
+} from '../utils/formatters';
 import {
   BudgetUsageChart,
   CashFlowTrendChart,
@@ -48,7 +53,9 @@ export const AnalyticsPage: React.FC = () => {
         analyticsService.getCategories(selectedMonth || undefined),
         budgetService.list(selectedMonth || undefined),
         typeof analyticsService.getYearly === 'function'
-          ? Promise.resolve(analyticsService.getYearly(3)).then((r) => r || []).catch(() => [])
+          ? Promise.resolve(analyticsService.getYearly(3))
+              .then((r) => r || [])
+              .catch(() => [])
           : Promise.resolve([]),
       ]);
       setMonthly(mData);
@@ -145,9 +152,7 @@ export const AnalyticsPage: React.FC = () => {
                   </p>
                 </Card>
                 <Card title="Period Savings Rate">
-                  <p className="text-xl font-bold text-slate-900 dark:text-white">
-                    {savingsRate}%
-                  </p>
+                  <p className="text-xl font-bold text-slate-900 dark:text-white">{savingsRate}%</p>
                 </Card>
               </div>
             );

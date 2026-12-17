@@ -53,8 +53,7 @@ exports.getGoalById = asyncHandler(async (req, res) => {
 });
 
 exports.createGoal = asyncHandler(async (req, res) => {
-  const { title, targetAmount, currentAmount = 0, targetDate, category, status, notes } =
-    req.body;
+  const { title, targetAmount, currentAmount = 0, targetDate, category, status, notes } = req.body;
 
   const goal = await Goal.create({
     user: req.user._id,

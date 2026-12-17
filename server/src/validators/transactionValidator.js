@@ -55,10 +55,7 @@ const createExpenseValidator = [
     .withMessage('Title cannot exceed 120 characters'),
   body('amount').isFloat({ gt: 0 }).withMessage('Amount must be greater than 0'),
   body('category').trim().notEmpty().withMessage('Category is required'),
-  body('paymentMethod')
-    .optional()
-    .isIn(PAYMENT_METHODS)
-    .withMessage('Invalid payment method'),
+  body('paymentMethod').optional().isIn(PAYMENT_METHODS).withMessage('Invalid payment method'),
   body('date').optional().isISO8601().withMessage('Date must be a valid ISO date'),
   body('notes').optional().trim().isLength({ max: 500 }),
   body('isRecurring').optional().isBoolean(),
@@ -70,10 +67,7 @@ const updateExpenseValidator = [
   body('title').optional().trim().notEmpty().isLength({ max: 120 }),
   body('amount').optional().isFloat({ gt: 0 }).withMessage('Amount must be greater than 0'),
   body('category').optional().trim().notEmpty(),
-  body('paymentMethod')
-    .optional()
-    .isIn(PAYMENT_METHODS)
-    .withMessage('Invalid payment method'),
+  body('paymentMethod').optional().isIn(PAYMENT_METHODS).withMessage('Invalid payment method'),
   body('date').optional().isISO8601().withMessage('Date must be a valid ISO date'),
   body('notes').optional().trim().isLength({ max: 500 }),
   body('isRecurring').optional().isBoolean(),

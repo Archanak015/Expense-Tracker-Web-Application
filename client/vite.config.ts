@@ -44,10 +44,10 @@ export default defineConfig({
         'src/types/**',
       ],
       thresholds: {
-        lines: 90,
+        lines: 95,
         functions: 90,
         branches: 80,
-        statements: 90,
+        statements: 95,
       },
     },
   },

@@ -12,9 +12,7 @@ const swaggerSpec = {
       name: 'MIT',
     },
   },
-  servers: [
-    { url: 'http://localhost:5000', description: 'Local Development Server' },
-  ],
+  servers: [{ url: 'http://localhost:5000', description: 'Local Development Server' }],
   components: {
     securitySchemes: {
       bearerAuth: {
@@ -56,7 +54,11 @@ const swaggerSpec = {
           name: { type: 'string', example: 'Alex Rivera' },
           email: { type: 'string', format: 'email', example: 'alex@company.com' },
           password: { type: 'string', minLength: 8, example: 'Password123!' },
-          currency: { type: 'string', enum: ['USD', 'EUR', 'GBP', 'INR', 'CAD', 'AUD', 'JPY'], example: 'USD' },
+          currency: {
+            type: 'string',
+            enum: ['USD', 'EUR', 'GBP', 'INR', 'CAD', 'AUD', 'JPY'],
+            example: 'USD',
+          },
         },
       },
       LoginInput: {
@@ -136,7 +138,9 @@ const swaggerSpec = {
         summary: 'Register a new user',
         requestBody: {
           required: true,
-          content: { 'application/json': { schema: { $ref: '#/components/schemas/RegisterInput' } } },
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/RegisterInput' } },
+          },
         },
         responses: {
           201: { description: 'User registered with JWT & refresh token' },
@@ -246,7 +250,10 @@ const swaggerSpec = {
         tags: ['Users'],
         summary: 'Get current user profile',
         security: [{ bearerAuth: [] }],
-        responses: { 200: { description: 'Profile retrieved' }, 401: { description: 'Unauthorized' } },
+        responses: {
+          200: { description: 'Profile retrieved' },
+          401: { description: 'Unauthorized' },
+        },
       },
       put: {
         tags: ['Users'],
@@ -292,7 +299,10 @@ const swaggerSpec = {
             },
           },
         },
-        responses: { 200: { description: 'Password changed' }, 400: { description: 'Incorrect current password' } },
+        responses: {
+          200: { description: 'Password changed' },
+          400: { description: 'Incorrect current password' },
+        },
       },
     },
     '/api/users/account': {
@@ -314,7 +324,11 @@ const swaggerSpec = {
           { name: 'month', in: 'query', schema: { type: 'string', example: '2026-12' } },
           { name: 'startDate', in: 'query', schema: { type: 'string', format: 'date' } },
           { name: 'endDate', in: 'query', schema: { type: 'string', format: 'date' } },
-          { name: 'sort', in: 'query', schema: { type: 'string', enum: ['latest', 'oldest', 'highest', 'lowest'] } },
+          {
+            name: 'sort',
+            in: 'query',
+            schema: { type: 'string', enum: ['latest', 'oldest', 'highest', 'lowest'] },
+          },
           { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
           { name: 'limit', in: 'query', schema: { type: 'integer', default: 10 } },
         ],
@@ -328,7 +342,10 @@ const swaggerSpec = {
           required: true,
           content: { 'application/json': { schema: { $ref: '#/components/schemas/IncomeInput' } } },
         },
-        responses: { 201: { description: 'Income created' }, 400: { description: 'Validation error' } },
+        responses: {
+          201: { description: 'Income created' },
+          400: { description: 'Validation error' },
+        },
       },
     },
     '/api/income/{id}': {
@@ -347,7 +364,11 @@ const swaggerSpec = {
         requestBody: {
           content: { 'application/json': { schema: { $ref: '#/components/schemas/IncomeInput' } } },
         },
-        responses: { 200: { description: 'Income updated' }, 403: { description: 'Forbidden' }, 404: { description: 'Not found' } },
+        responses: {
+          200: { description: 'Income updated' },
+          403: { description: 'Forbidden' },
+          404: { description: 'Not found' },
+        },
       },
       delete: {
         tags: ['Income'],
@@ -368,7 +389,11 @@ const swaggerSpec = {
           { name: 'month', in: 'query', schema: { type: 'string' } },
           { name: 'startDate', in: 'query', schema: { type: 'string', format: 'date' } },
           { name: 'endDate', in: 'query', schema: { type: 'string', format: 'date' } },
-          { name: 'sort', in: 'query', schema: { type: 'string', enum: ['latest', 'oldest', 'highest', 'lowest'] } },
+          {
+            name: 'sort',
+            in: 'query',
+            schema: { type: 'string', enum: ['latest', 'oldest', 'highest', 'lowest'] },
+          },
           { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
           { name: 'limit', in: 'query', schema: { type: 'integer', default: 10 } },
         ],
@@ -380,9 +405,14 @@ const swaggerSpec = {
         security: [{ bearerAuth: [] }],
         requestBody: {
           required: true,
-          content: { 'application/json': { schema: { $ref: '#/components/schemas/ExpenseInput' } } },
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/ExpenseInput' } },
+          },
         },
-        responses: { 201: { description: 'Expense created' }, 400: { description: 'Validation error' } },
+        responses: {
+          201: { description: 'Expense created' },
+          400: { description: 'Validation error' },
+        },
       },
     },
     '/api/expenses/{id}': {
@@ -399,7 +429,9 @@ const swaggerSpec = {
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
         requestBody: {
-          content: { 'application/json': { schema: { $ref: '#/components/schemas/ExpenseInput' } } },
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/ExpenseInput' } },
+          },
         },
         responses: { 200: { description: 'Expense updated' }, 404: { description: 'Not found' } },
       },
@@ -416,7 +448,9 @@ const swaggerSpec = {
         tags: ['Budgets'],
         summary: 'List monthly budgets with computed usage and alerts',
         security: [{ bearerAuth: [] }],
-        parameters: [{ name: 'month', in: 'query', schema: { type: 'string', example: '2026-12' } }],
+        parameters: [
+          { name: 'month', in: 'query', schema: { type: 'string', example: '2026-12' } },
+        ],
         responses: { 200: { description: 'Budgets retrieved' } },
       },
       post: {
@@ -427,7 +461,10 @@ const swaggerSpec = {
           required: true,
           content: { 'application/json': { schema: { $ref: '#/components/schemas/BudgetInput' } } },
         },
-        responses: { 201: { description: 'Budget created' }, 409: { description: 'Duplicate budget for month/category' } },
+        responses: {
+          201: { description: 'Budget created' },
+          409: { description: 'Duplicate budget for month/category' },
+        },
       },
     },
     '/api/budgets/{id}': {
@@ -461,7 +498,9 @@ const swaggerSpec = {
         tags: ['Categories'],
         summary: 'List user categories (seeds defaults automatically)',
         security: [{ bearerAuth: [] }],
-        parameters: [{ name: 'type', in: 'query', schema: { type: 'string', enum: ['income', 'expense'] } }],
+        parameters: [
+          { name: 'type', in: 'query', schema: { type: 'string', enum: ['income', 'expense'] } },
+        ],
         responses: { 200: { description: 'Categories retrieved' } },
       },
       post: {
@@ -470,9 +509,14 @@ const swaggerSpec = {
         security: [{ bearerAuth: [] }],
         requestBody: {
           required: true,
-          content: { 'application/json': { schema: { $ref: '#/components/schemas/CategoryInput' } } },
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/CategoryInput' } },
+          },
         },
-        responses: { 201: { description: 'Category created' }, 409: { description: 'Duplicate category' } },
+        responses: {
+          201: { description: 'Category created' },
+          409: { description: 'Duplicate category' },
+        },
       },
     },
     '/api/categories/{id}': {
@@ -482,7 +526,9 @@ const swaggerSpec = {
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
         requestBody: {
-          content: { 'application/json': { schema: { $ref: '#/components/schemas/CategoryInput' } } },
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/CategoryInput' } },
+          },
         },
         responses: { 200: { description: 'Category updated' }, 404: { description: 'Not found' } },
       },
@@ -491,7 +537,10 @@ const swaggerSpec = {
         summary: 'Delete a custom category',
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
-        responses: { 200: { description: 'Category deleted' }, 400: { description: 'Cannot delete default category' } },
+        responses: {
+          200: { description: 'Category deleted' },
+          400: { description: 'Cannot delete default category' },
+        },
       },
     },
     '/api/notifications': {
@@ -499,7 +548,9 @@ const swaggerSpec = {
         tags: ['Notifications'],
         summary: 'List user alerts and notifications',
         security: [{ bearerAuth: [] }],
-        parameters: [{ name: 'unread', in: 'query', schema: { type: 'string', enum: ['true', 'false'] } }],
+        parameters: [
+          { name: 'unread', in: 'query', schema: { type: 'string', enum: ['true', 'false'] } },
+        ],
         responses: { 200: { description: 'Notifications retrieved' } },
       },
     },
@@ -526,7 +577,9 @@ const swaggerSpec = {
         tags: ['Analytics'],
         summary: 'Get dashboard summary, budget progress, recent transactions, and trends',
         security: [{ bearerAuth: [] }],
-        parameters: [{ name: 'month', in: 'query', schema: { type: 'string', example: '2026-12' } }],
+        parameters: [
+          { name: 'month', in: 'query', schema: { type: 'string', example: '2026-12' } },
+        ],
         responses: { 200: { description: 'Dashboard summary retrieved' } },
       },
     },
@@ -544,7 +597,9 @@ const swaggerSpec = {
         tags: ['Analytics'],
         summary: 'Get category-wise income and expense breakdown',
         security: [{ bearerAuth: [] }],
-        parameters: [{ name: 'month', in: 'query', schema: { type: 'string', example: '2026-12' } }],
+        parameters: [
+          { name: 'month', in: 'query', schema: { type: 'string', example: '2026-12' } },
+        ],
         responses: { 200: { description: 'Category breakdown retrieved' } },
       },
     },
@@ -634,7 +689,9 @@ const swaggerSpec = {
         tags: ['Reports'],
         summary: 'Get structured monthly financial summary JSON report',
         security: [{ bearerAuth: [] }],
-        parameters: [{ name: 'month', in: 'query', schema: { type: 'string', example: '2026-12' } }],
+        parameters: [
+          { name: 'month', in: 'query', schema: { type: 'string', example: '2026-12' } },
+        ],
         responses: { 200: { description: 'Monthly report retrieved' } },
       },
     },
@@ -643,7 +700,9 @@ const swaggerSpec = {
         tags: ['Reports'],
         summary: 'Download monthly financial statement as PDF',
         security: [{ bearerAuth: [] }],
-        parameters: [{ name: 'month', in: 'query', schema: { type: 'string', example: '2026-12' } }],
+        parameters: [
+          { name: 'month', in: 'query', schema: { type: 'string', example: '2026-12' } },
+        ],
         responses: { 200: { description: 'PDF stream returned' } },
       },
     },
@@ -652,7 +711,9 @@ const swaggerSpec = {
         tags: ['Reports'],
         summary: 'Download monthly transactions and summary as CSV',
         security: [{ bearerAuth: [] }],
-        parameters: [{ name: 'month', in: 'query', schema: { type: 'string', example: '2026-12' } }],
+        parameters: [
+          { name: 'month', in: 'query', schema: { type: 'string', example: '2026-12' } },
+        ],
         responses: { 200: { description: 'CSV stream returned' } },
       },
     },

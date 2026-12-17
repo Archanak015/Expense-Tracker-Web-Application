@@ -2,7 +2,12 @@ import { apiClient } from './api';
 import { AuthResponse, User } from '../types';
 
 export const authService = {
-  async register(payload: { name: string; email: string; password: string; currency?: string }): Promise<{
+  async register(payload: {
+    name: string;
+    email: string;
+    password: string;
+    currency?: string;
+  }): Promise<{
     token: string;
     refreshToken?: string;
     user: User;
@@ -32,7 +37,9 @@ export const authService = {
     await apiClient.post('/auth/logout');
   },
 
-  async forgotPassword(email: string): Promise<{ success: boolean; message: string; resetToken?: string }> {
+  async forgotPassword(
+    email: string
+  ): Promise<{ success: boolean; message: string; resetToken?: string }> {
     const { data } = await apiClient.post<{
       success: boolean;
       message: string;

@@ -18,7 +18,10 @@ async function exportTransactionsCsv(Model, userId, queryParams, type) {
       : { label: 'Source', key: 'source' },
     { label: 'Date', value: (r) => new Date(r.date).toISOString().slice(0, 10) },
     { label: 'Tags', value: (r) => (Array.isArray(r.tags) ? r.tags.join('; ') : '') },
-    { label: 'Recurring', value: (r) => (r.isRecurring ? r.recurringFrequency || 'monthly' : 'no') },
+    {
+      label: 'Recurring',
+      value: (r) => (r.isRecurring ? r.recurringFrequency || 'monthly' : 'no'),
+    },
     { label: 'Notes', key: 'notes' },
   ];
 

@@ -73,7 +73,11 @@ describe('Backend Unit Tests', () => {
 
   describe('Model Virtuals & Schema Methods', () => {
     it('evaluates virtual fields and instance methods across all models', () => {
-      const user = new User({ name: 'Alex Rivera', email: 'alex@test.com', password: 'Password123!' });
+      const user = new User({
+        name: 'Alex Rivera',
+        email: 'alex@test.com',
+        password: 'Password123!',
+      });
       expect(user.initials).toBe('AR');
       user.setRefreshToken('raw-refresh');
       expect(user.matchesRefreshToken('raw-refresh')).toBe(true);
@@ -99,7 +103,12 @@ describe('Backend Unit Tests', () => {
       expect(expense.monthKey).toBe('2026-06');
       expect(expense.toSummary().paymentMethod).toBe('Card');
 
-      const budget = new Budget({ user: user._id, month: '2026-06', category: 'Overall', limit: 1000 });
+      const budget = new Budget({
+        user: user._id,
+        month: '2026-06',
+        category: 'Overall',
+        limit: 1000,
+      });
       expect(budget.isOverall).toBe(true);
       expect(budget.calculateUsage().status).toBe('ok');
       expect(budget.calculateUsage(850).status).toBe('warning');
@@ -118,7 +127,11 @@ describe('Backend Unit Tests', () => {
       });
       expect(notification.isBudgetAlert).toBe(true);
       expect(new User({ email: 'a@b.com', password: 'Password123!' }).initials).toBe('U');
-      expect(new User({ name: 'Solo', email: 's@b.com', password: 'Password123!' }).matchesRefreshToken('')).toBe(false);
+      expect(
+        new User({ name: 'Solo', email: 's@b.com', password: 'Password123!' }).matchesRefreshToken(
+          ''
+        )
+      ).toBe(false);
     });
   });
 
@@ -271,8 +284,13 @@ describe('Backend Unit Tests', () => {
       sendSuccess(res);
       expect(res.status).toHaveBeenCalledWith(200);
       expect(new ApiError(500, 'Err', 'detail').errors).toEqual(['detail']);
-      expect(new Income({ user: '65b1f1e1f1e1f1e1f1e1f1e1', title: 'T', amount: 1, date: null }).monthKey).toBeNull();
-      expect(new Expense({ user: '65b1f1e1f1e1f1e1f1e1f1e1', title: 'T', amount: 1, date: null }).monthKey).toBeNull();
+      expect(
+        new Income({ user: '65b1f1e1f1e1f1e1f1e1f1e1', title: 'T', amount: 1, date: null }).monthKey
+      ).toBeNull();
+      expect(
+        new Expense({ user: '65b1f1e1f1e1f1e1f1e1f1e1', title: 'T', amount: 1, date: null })
+          .monthKey
+      ).toBeNull();
     });
   });
 
@@ -296,13 +314,21 @@ describe('Backend Unit Tests', () => {
     });
 
     it('escapes formula injection, quotes, and parses CSV lines & tags safely', () => {
-      const { escapeCsvCell, serializeCsv, parseCsvText, normalizeTags } = require('../../utils/csvHelper');
+      const {
+        escapeCsvCell,
+        serializeCsv,
+        parseCsvText,
+        normalizeTags,
+      } = require('../../utils/csvHelper');
       expect(escapeCsvCell('=SUM(A1)')).toBe("'=SUM(A1)");
       expect(escapeCsvCell('a,"b"')).toBe('"a,""b"""');
       expect(escapeCsvCell(null)).toBe('');
 
       const csv = serializeCsv(
-        [{ label: 'Title', key: 'title' }, { label: 'Amt', value: (r) => r.amt }],
+        [
+          { label: 'Title', key: 'title' },
+          { label: 'Amt', value: (r) => r.amt },
+        ],
         [{ title: 'Line 1', amt: 10 }]
       );
       expect(csv).toContain('Title,Amt');
@@ -320,7 +346,14 @@ describe('Backend Unit Tests', () => {
         month: '2026-12',
         generatedAt: '2026-12-17T00:00:00.000Z',
         userName: '',
-        summary: { totalIncome: 0, totalExpenses: 0, netSavings: 0, savingsRate: 0, currentBalance: 0, transactionCount: 0 },
+        summary: {
+          totalIncome: 0,
+          totalExpenses: 0,
+          netSavings: 0,
+          savingsRate: 0,
+          currentBalance: 0,
+          transactionCount: 0,
+        },
         budgets: [],
         topCategories: [],
         goals: [],
@@ -339,10 +372,34 @@ describe('Backend Unit Tests', () => {
         month: '2026-12',
         generatedAt: '2026-12-17T00:00:00.000Z',
         userName: 'Alex Mercer',
-        summary: { totalIncome: 500, totalExpenses: 600, netSavings: -100, savingsRate: -20, currentBalance: -100, transactionCount: 30 },
-        budgets: [{ category: 'General', name: 'Cap', spent: 600, limit: 500, usagePercentage: 120, status: 'exceeded' }],
+        summary: {
+          totalIncome: 500,
+          totalExpenses: 600,
+          netSavings: -100,
+          savingsRate: -20,
+          currentBalance: -100,
+          transactionCount: 30,
+        },
+        budgets: [
+          {
+            category: 'General',
+            name: 'Cap',
+            spent: 600,
+            limit: 500,
+            usagePercentage: 120,
+            status: 'exceeded',
+          },
+        ],
         topCategories: [{ category: 'General', total: 600, percentage: 100, count: 15 }],
-        goals: [{ title: 'Reserve', status: 'active', currentAmount: 100, targetAmount: 1000, completionPercentage: 10 }],
+        goals: [
+          {
+            title: 'Reserve',
+            status: 'active',
+            currentAmount: 100,
+            targetAmount: 1000,
+            completionPercentage: 10,
+          },
+        ],
         transactions: bigTransactions,
       }).toString('utf8');
       expect(multiPagePdf).toContain('/Count 2');

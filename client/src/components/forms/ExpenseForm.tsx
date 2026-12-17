@@ -49,8 +49,11 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
         date: initialData.date.slice(0, 10),
         notes: initialData.notes || '',
         tagsText: (initialData.tags || []).join(', '),
-        recurringFrequency: initialData.recurringFrequency || (initialData.isRecurring ? 'monthly' : 'none'),
-        nextRecurringDate: initialData.nextRecurringDate ? initialData.nextRecurringDate.slice(0, 10) : '',
+        recurringFrequency:
+          initialData.recurringFrequency || (initialData.isRecurring ? 'monthly' : 'none'),
+        nextRecurringDate: initialData.nextRecurringDate
+          ? initialData.nextRecurringDate.slice(0, 10)
+          : '',
       });
     } else {
       reset({
@@ -67,7 +70,9 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
     }
   }, [initialData, categories, reset]);
 
-  const categoryOptions = (categories.length ? categories : [{ _id: '1', name: 'Food & Dining' }]).map((c) => ({
+  const categoryOptions = (
+    categories.length ? categories : [{ _id: '1', name: 'Food & Dining' }]
+  ).map((c) => ({
     value: c.name,
     label: c.name,
   }));
@@ -141,7 +146,10 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
       </div>
 
       <div>
-        <label htmlFor="exp-notes" className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">
+        <label
+          htmlFor="exp-notes"
+          className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200"
+        >
           Notes
         </label>
         <textarea

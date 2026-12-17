@@ -47,7 +47,12 @@ const xssSanitizer = (req, _res, next) => {
 };
 
 function createCorsOptions() {
-  const allowedOrigins = new Set(env.clientUrl.split(',').map((o) => o.trim()).filter(Boolean));
+  const allowedOrigins = new Set(
+    env.clientUrl
+      .split(',')
+      .map((o) => o.trim())
+      .filter(Boolean)
+  );
   if (env.nodeEnv !== 'production') {
     allowedOrigins.add('http://localhost:5173');
     allowedOrigins.add('http://127.0.0.1:5173');

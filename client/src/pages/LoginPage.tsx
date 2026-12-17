@@ -26,7 +26,8 @@ export const LoginPage: React.FC = () => {
     formState: { errors, isSubmitting },
   } = useForm<LoginFormValues>();
 
-  const from = (location.state as { from?: { pathname: string } } | null)?.from?.pathname || '/dashboard';
+  const from =
+    (location.state as { from?: { pathname: string } } | null)?.from?.pathname || '/dashboard';
 
   const onSubmit = async (values: LoginFormValues) => {
     setServerError('');
@@ -66,9 +67,7 @@ export const LoginPage: React.FC = () => {
             className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800"
             {...register('email', emailValidation)}
           />
-          {errors.email && (
-            <p className="mt-1 text-xs text-rose-600">{errors.email.message}</p>
-          )}
+          {errors.email && <p className="mt-1 text-xs text-rose-600">{errors.email.message}</p>}
         </div>
 
         <div>
@@ -102,7 +101,10 @@ export const LoginPage: React.FC = () => {
 
         <p className="text-center text-sm text-slate-500 dark:text-slate-400">
           Don&apos;t have an account?{' '}
-          <Link to="/register" className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
+          <Link
+            to="/register"
+            className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+          >
             Create account
           </Link>
         </p>

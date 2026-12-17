@@ -79,8 +79,22 @@ describe('Application Routing & Page Workflows', () => {
     vi.mocked(authService.logout).mockResolvedValue();
     vi.mocked(notificationService.list).mockResolvedValue({ unreadCount: 0, data: [] });
     vi.mocked(categoryService.list).mockResolvedValue([
-      { _id: 'c1', name: 'Salary', type: 'income', icon: 'briefcase', color: '#10B981', isDefault: true },
-      { _id: 'c2', name: 'Food & Dining', type: 'expense', icon: 'utensils', color: '#EF4444', isDefault: true },
+      {
+        _id: 'c1',
+        name: 'Salary',
+        type: 'income',
+        icon: 'briefcase',
+        color: '#10B981',
+        isDefault: true,
+      },
+      {
+        _id: 'c2',
+        name: 'Food & Dining',
+        type: 'expense',
+        icon: 'utensils',
+        color: '#EF4444',
+        isDefault: true,
+      },
     ]);
   });
 
@@ -330,7 +344,9 @@ describe('Application Routing & Page Workflows', () => {
     await waitFor(() => expect(incomeService.remove).toHaveBeenCalledWith('i1'));
 
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Previous' })).not.toBeDisabled());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Previous' })).not.toBeDisabled()
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
     await waitFor(() => expect(screen.getByText('Consulting')).toBeInTheDocument());
 
@@ -523,10 +539,15 @@ describe('Application Routing & Page Workflows', () => {
     // Profile
     vi.mocked(userService.updateProfile).mockResolvedValue({ ...mockUser, name: 'Alex Pro' });
     vi.mocked(userService.changePassword).mockResolvedValue('Password changed successfully');
-    vi.mocked(userService.uploadAvatar).mockResolvedValue({ ...mockUser, avatar: '/uploads/a.png' });
+    vi.mocked(userService.uploadAvatar).mockResolvedValue({
+      ...mockUser,
+      avatar: '/uploads/a.png',
+    });
 
     renderAt('/profile');
-    await waitFor(() => expect(screen.getByText('Profile & Security Settings')).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText('Profile & Security Settings')).toBeInTheDocument()
+    );
     fireEvent.click(screen.getByRole('button', { name: /save profile/i }));
     await waitFor(() => expect(userService.updateProfile).toHaveBeenCalled());
 
@@ -536,8 +557,12 @@ describe('Application Routing & Page Workflows', () => {
     });
     await waitFor(() => expect(userService.uploadAvatar).toHaveBeenCalled());
 
-    fireEvent.change(screen.getByLabelText('Current Password'), { target: { value: 'Password123!' } });
-    fireEvent.change(screen.getByLabelText('New Password'), { target: { value: 'NewPassword123!' } });
+    fireEvent.change(screen.getByLabelText('Current Password'), {
+      target: { value: 'Password123!' },
+    });
+    fireEvent.change(screen.getByLabelText('New Password'), {
+      target: { value: 'NewPassword123!' },
+    });
     fireEvent.change(screen.getByLabelText('Confirm New Password'), {
       target: { value: 'NewPassword123!' },
     });
@@ -552,14 +577,18 @@ describe('Application Routing & Page Workflows', () => {
 
   it('validates form errors, PublicRoute redirect, and empty/exceeded states', async () => {
     const rLog = renderAt('/login');
-    await waitFor(() => expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument()
+    );
     fireEvent.click(screen.getByRole('button', { name: /sign in/i }));
     await waitFor(() => expect(screen.getByText('Email is required')).toBeInTheDocument());
     rLog.unmount();
 
     vi.mocked(authService.register).mockRejectedValueOnce(new Error('Email taken'));
     const rReg = renderAt('/register');
-    await waitFor(() => expect(screen.getByRole('button', { name: /create account/i })).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /create account/i })).toBeInTheDocument()
+    );
     fireEvent.click(screen.getByRole('button', { name: /create account/i }));
     await waitFor(() => expect(screen.getByText('Name is required')).toBeInTheDocument());
     fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: 'Alex' } });
@@ -574,7 +603,9 @@ describe('Application Routing & Page Workflows', () => {
 
     vi.mocked(authService.forgotPassword).mockRejectedValueOnce(new Error('Network error'));
     const rFor = renderAt('/forgot-password');
-    await waitFor(() => expect(screen.getByRole('button', { name: /send reset instructions/i })).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /send reset instructions/i })).toBeInTheDocument()
+    );
     fireEvent.click(screen.getByRole('button', { name: /send reset instructions/i }));
     await waitFor(() => expect(screen.getByText('Email is required')).toBeInTheDocument());
     fireEvent.change(screen.getByLabelText(/email address/i), { target: { value: 'a@b.com' } });
@@ -584,14 +615,20 @@ describe('Application Routing & Page Workflows', () => {
 
     vi.mocked(authService.resetPassword).mockRejectedValueOnce(new Error('Invalid token'));
     const rResEmpty = renderAt('/reset-password');
-    await waitFor(() => expect(screen.getByRole('button', { name: /reset password/i })).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /reset password/i })).toBeInTheDocument()
+    );
     fireEvent.click(screen.getByRole('button', { name: /reset password/i }));
     await waitFor(() => expect(screen.getByText('Reset token is required')).toBeInTheDocument());
     rResEmpty.unmount();
 
     const rRes = renderAt('/reset-password?token=bad');
-    await waitFor(() => expect(screen.getByRole('button', { name: /reset password/i })).toBeInTheDocument());
-    fireEvent.change(screen.getByLabelText(/^new password$/i), { target: { value: 'Password123!' } });
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /reset password/i })).toBeInTheDocument()
+    );
+    fireEvent.change(screen.getByLabelText(/^new password$/i), {
+      target: { value: 'Password123!' },
+    });
     fireEvent.change(screen.getByLabelText(/confirm password/i), {
       target: { value: 'Password123!' },
     });
@@ -646,7 +683,9 @@ describe('Application Routing & Page Workflows', () => {
       },
     });
     const rDash = renderAt('/login');
-    await waitFor(() => expect(screen.getByText(/no transactions recorded yet/i)).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText(/no transactions recorded yet/i)).toBeInTheDocument()
+    );
     rDash.unmount();
 
     vi.mocked(budgetService.list).mockResolvedValueOnce([]);
@@ -800,7 +839,9 @@ describe('Application Routing & Page Workflows', () => {
       ],
       summary: { totalTarget: 1500, totalSaved: 1500, completedCount: 1 },
     });
-    fireEvent.change(screen.getByLabelText('Filter goals by status'), { target: { value: 'completed' } });
+    fireEvent.change(screen.getByLabelText('Filter goals by status'), {
+      target: { value: 'completed' },
+    });
     await waitFor(() => expect(screen.getByText('Paid Laptop')).toBeInTheDocument());
     rGoals.unmount();
 
@@ -865,8 +906,12 @@ describe('Application Routing & Page Workflows', () => {
         },
       ],
     });
-    vi.mocked(reportService.downloadPdf).mockResolvedValue(new Blob(['%PDF-1.4'], { type: 'application/pdf' }));
-    vi.mocked(reportService.downloadCsv).mockResolvedValue(new Blob(['Date,Type\n'], { type: 'text/csv' }));
+    vi.mocked(reportService.downloadPdf).mockResolvedValue(
+      new Blob(['%PDF-1.4'], { type: 'application/pdf' })
+    );
+    vi.mocked(reportService.downloadCsv).mockResolvedValue(
+      new Blob(['Date,Type\n'], { type: 'text/csv' })
+    );
     if (!URL.createObjectURL) {
       URL.createObjectURL = vi.fn(() => 'blob:mock');
     }
@@ -899,8 +944,12 @@ describe('Application Routing & Page Workflows', () => {
     });
     vi.mocked(incomeService.importCsv).mockResolvedValue({ importedCount: 1, skippedCount: 0 });
     const rIncImp = renderAt('/income');
-    await waitFor(() => expect(screen.getByRole('button', { name: /import csv/i })).toBeInTheDocument());
-    fireEvent.change(screen.getByLabelText('Filter by recurring schedule'), { target: { value: 'true' } });
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /import csv/i })).toBeInTheDocument()
+    );
+    fireEvent.change(screen.getByLabelText('Filter by recurring schedule'), {
+      target: { value: 'true' },
+    });
     fireEvent.click(screen.getByRole('button', { name: /import csv/i }));
     fireEvent.click(screen.getByRole('button', { name: /load sample csv/i }));
     fireEvent.click(screen.getAllByRole('button', { name: /import csv/i }).slice(-1)[0]);
@@ -918,8 +967,12 @@ describe('Application Routing & Page Workflows', () => {
     });
     vi.mocked(expenseService.importCsv).mockResolvedValue({ importedCount: 1, skippedCount: 0 });
     const rExpImp = renderAt('/expenses');
-    await waitFor(() => expect(screen.getByRole('button', { name: /import csv/i })).toBeInTheDocument());
-    fireEvent.change(screen.getByLabelText('Filter by recurring schedule'), { target: { value: 'true' } });
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /import csv/i })).toBeInTheDocument()
+    );
+    fireEvent.change(screen.getByLabelText('Filter by recurring schedule'), {
+      target: { value: 'true' },
+    });
     fireEvent.click(screen.getByRole('button', { name: /import csv/i }));
     fireEvent.click(screen.getByRole('button', { name: /load sample csv/i }));
     fireEvent.click(screen.getAllByRole('button', { name: /import csv/i }).slice(-1)[0]);
@@ -960,10 +1013,15 @@ describe('Application Routing & Page Workflows', () => {
 
     vi.mocked(analyticsService.getMonthly).mockResolvedValueOnce([]);
     vi.mocked(analyticsService.getYearly).mockResolvedValueOnce([]);
-    vi.mocked(analyticsService.getCategories).mockResolvedValueOnce({ expenseCategories: [], incomeCategories: [] });
+    vi.mocked(analyticsService.getCategories).mockResolvedValueOnce({
+      expenseCategories: [],
+      incomeCategories: [],
+    });
     vi.mocked(budgetService.list).mockResolvedValueOnce([]);
     const rAnaEmpty = renderAt('/analytics');
-    await waitFor(() => expect(screen.getByText(/no spending categories recorded/i)).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText(/no spending categories recorded/i)).toBeInTheDocument()
+    );
     rAnaEmpty.unmount();
   });
 });

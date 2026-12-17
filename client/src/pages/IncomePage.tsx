@@ -96,7 +96,10 @@ export const IncomePage: React.FC = () => {
         source: values.source,
         date: values.date,
         notes: values.notes,
-        tags: (values.tagsText || '').split(',').map((t) => t.trim()).filter(Boolean),
+        tags: (values.tagsText || '')
+          .split(',')
+          .map((t) => t.trim())
+          .filter(Boolean),
         isRecurring: values.recurringFrequency !== 'none',
         recurringFrequency: values.recurringFrequency,
         nextRecurringDate: values.nextRecurringDate || null,
@@ -131,7 +134,14 @@ export const IncomePage: React.FC = () => {
     exportRowsToCsv(
       'income-report.csv',
       ['Title', 'Category', 'Source', 'Amount', 'Date', 'Notes'],
-      items.map((i) => [i.title, i.category, i.source || '', i.amount, i.date.slice(0, 10), i.notes || ''])
+      items.map((i) => [
+        i.title,
+        i.category,
+        i.source || '',
+        i.amount,
+        i.date.slice(0, 10),
+        i.notes || '',
+      ])
     );
   };
 
@@ -393,7 +403,9 @@ export const IncomePage: React.FC = () => {
         isOpen={isImportOpen}
         onClose={() => setIsImportOpen(false)}
         title="Import Income from CSV"
-        sampleCsv={'Title,Amount,Category,Source,Date,Tags,Recurring,Notes\nMonthly Salary,5000,Salary,Acme Corp,2026-12-01,payroll;primary,monthly,Direct deposit'}
+        sampleCsv={
+          'Title,Amount,Category,Source,Date,Tags,Recurring,Notes\nMonthly Salary,5000,Salary,Acme Corp,2026-12-01,payroll;primary,monthly,Direct deposit'
+        }
         onImport={handleImportCsv}
       />
     </div>

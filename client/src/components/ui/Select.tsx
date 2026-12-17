@@ -17,7 +17,10 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
     return (
       <div>
         {label && (
-          <label htmlFor={selectId} className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">
+          <label
+            htmlFor={selectId}
+            className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200"
+          >
             {label}
           </label>
         )}

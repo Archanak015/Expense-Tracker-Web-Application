@@ -37,7 +37,9 @@ async function backupCollections(targetDir) {
   for (const { key, Model } of COLLECTIONS) {
     const query =
       key === 'users'
-        ? Model.find({}).select('+password +refreshTokenHash +resetPasswordToken +resetPasswordExpire')
+        ? Model.find({}).select(
+            '+password +refreshTokenHash +resetPasswordToken +resetPasswordExpire'
+          )
         : Model.find({});
     const docs = await query.lean();
     const filePath = path.join(backupDir, `${key}.json`);
@@ -45,7 +47,11 @@ async function backupCollections(targetDir) {
     manifest.collections[key] = docs.length;
   }
 
-  fs.writeFileSync(path.join(backupDir, 'manifest.json'), JSON.stringify(manifest, null, 2), 'utf8');
+  fs.writeFileSync(
+    path.join(backupDir, 'manifest.json'),
+    JSON.stringify(manifest, null, 2),
+    'utf8'
+  );
   return { backupDir, manifest };
 }
 

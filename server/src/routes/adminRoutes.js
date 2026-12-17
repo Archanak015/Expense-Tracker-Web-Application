@@ -38,7 +38,9 @@ router.patch(
   requirePermissions('admin:roles'),
   [
     param('id').isMongoId().withMessage('Invalid user ID'),
-    body('role').isIn(USER_ROLES).withMessage(`Role must be one of: ${USER_ROLES.join(', ')}`),
+    body('role')
+      .isIn(USER_ROLES)
+      .withMessage(`Role must be one of: ${USER_ROLES.join(', ')}`),
   ],
   validate,
   adminController.updateUserRole

@@ -45,8 +45,7 @@ async function buildMonthlyReportData(user, requestedMonth) {
   const totalIncome = Number(incomes.reduce((sum, i) => sum + i.amount, 0).toFixed(2));
   const totalExpenses = Number(expenses.reduce((sum, e) => sum + e.amount, 0).toFixed(2));
   const netSavings = Number((totalIncome - totalExpenses).toFixed(2));
-  const savingsRate =
-    totalIncome > 0 ? Number(((netSavings / totalIncome) * 100).toFixed(1)) : 0;
+  const savingsRate = totalIncome > 0 ? Number(((netSavings / totalIncome) * 100).toFixed(1)) : 0;
   const currentBalance = Number(
     ((allIncomeAgg[0]?.total || 0) - (allExpenseAgg[0]?.total || 0)).toFixed(2)
   );
@@ -117,7 +116,10 @@ exports.downloadMonthlyCsvReport = asyncHandler(async (req, res) => {
       { label: 'Category', key: 'category' },
       { label: 'Amount', value: (r) => Number(r.amount).toFixed(2) },
       { label: 'Tags', value: (r) => (Array.isArray(r.tags) ? r.tags.join('; ') : '') },
-      { label: 'Recurring', value: (r) => (r.isRecurring ? r.recurringFrequency || 'monthly' : 'no') },
+      {
+        label: 'Recurring',
+        value: (r) => (r.isRecurring ? r.recurringFrequency || 'monthly' : 'no'),
+      },
       { label: 'Notes', key: 'notes' },
     ],
     report.transactions

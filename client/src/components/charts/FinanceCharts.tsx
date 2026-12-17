@@ -32,10 +32,7 @@ export const createTooltipFormatter =
     formatCurrency(value, currency);
 
 function useMonthlyLabels(data: MonthlyAnalyticsPoint[]) {
-  return useMemo(
-    () => data.map((d) => ({ ...d, label: formatMonthLabel(d.month) })),
-    [data]
-  );
+  return useMemo(() => data.map((d) => ({ ...d, label: formatMonthLabel(d.month) })), [data]);
 }
 
 export const IncomeVsExpenseChart: React.FC<{
@@ -184,42 +181,44 @@ export const CategoryPieChart: React.FC<{
   data: CategoryAnalyticsItem[];
   currency?: CurrencyCode;
   emptyLabel?: string;
-}> = React.memo(({ data, currency = 'USD', emptyLabel = 'No category data available for this period.' }) => {
-  const tooltipFormatter = useMemo(() => createTooltipFormatter(currency), [currency]);
+}> = React.memo(
+  ({ data, currency = 'USD', emptyLabel = 'No category data available for this period.' }) => {
+    const tooltipFormatter = useMemo(() => createTooltipFormatter(currency), [currency]);
 
-  if (!data.length) {
+    if (!data.length) {
+      return (
+        <div className="flex h-72 items-center justify-center text-sm text-slate-400">
+          {emptyLabel}
+        </div>
+      );
+    }
+
     return (
-      <div className="flex h-72 items-center justify-center text-sm text-slate-400">
-        {emptyLabel}
+      <div className="h-72 w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie
+              data={data}
+              dataKey="total"
+              nameKey="category"
+              cx="50%"
+              cy="50%"
+              outerRadius={95}
+              innerRadius={52}
+              paddingAngle={3}
+            >
+              {data.map((entry, idx) => (
+                <Cell key={entry.category} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
+              ))}
+            </Pie>
+            <Tooltip formatter={tooltipFormatter} />
+            <Legend />
+          </PieChart>
+        </ResponsiveContainer>
       </div>
     );
   }
-
-  return (
-    <div className="h-72 w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <PieChart>
-          <Pie
-            data={data}
-            dataKey="total"
-            nameKey="category"
-            cx="50%"
-            cy="50%"
-            outerRadius={95}
-            innerRadius={52}
-            paddingAngle={3}
-          >
-            {data.map((entry, idx) => (
-              <Cell key={entry.category} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
-            ))}
-          </Pie>
-          <Tooltip formatter={tooltipFormatter} />
-          <Legend />
-        </PieChart>
-      </ResponsiveContainer>
-    </div>
-  );
-});
+);
 CategoryPieChart.displayName = 'CategoryPieChart';
 
 export const BudgetUsageChart: React.FC<{
@@ -252,7 +251,13 @@ export const BudgetUsageChart: React.FC<{
           <Tooltip formatter={tooltipFormatter} />
           <Legend />
           <Bar dataKey="spent" name="Spent" stackId="budget" fill="#4F46E5" radius={[0, 0, 0, 0]} />
-          <Bar dataKey="remaining" name="Remaining" stackId="budget" fill="#10B981" radius={[6, 6, 0, 0]} />
+          <Bar
+            dataKey="remaining"
+            name="Remaining"
+            stackId="budget"
+            fill="#10B981"
+            radius={[6, 6, 0, 0]}
+          />
         </BarChart>
       </ResponsiveContainer>
     </div>

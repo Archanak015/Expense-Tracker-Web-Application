@@ -9,7 +9,10 @@ const {
   deleteOwnedRecord,
 } = require('../services/databaseService');
 const { normalizeTags } = require('../utils/csvHelper');
-const { exportTransactionsCsv, importTransactionsFromCsv } = require('../services/transactionCsvService');
+const {
+  exportTransactionsCsv,
+  importTransactionsFromCsv,
+} = require('../services/transactionCsvService');
 const { evaluateFinancialAlerts } = require('../services/financialAlertService');
 
 const CATEGORY_POPULATE = { path: 'categoryRef', select: 'name icon color type' };
@@ -45,13 +48,9 @@ exports.getIncomes = asyncHandler(async (req, res) => {
 });
 
 exports.getIncomeById = asyncHandler(async (req, res) => {
-  const income = await findOwnedRecordById(
-    Income,
-    req.params.id,
-    req.user._id,
-    'Income record',
-    { populate: CATEGORY_POPULATE }
-  );
+  const income = await findOwnedRecordById(Income, req.params.id, req.user._id, 'Income record', {
+    populate: CATEGORY_POPULATE,
+  });
 
   return sendSuccess(res, {
     message: 'Income record retrieved successfully',

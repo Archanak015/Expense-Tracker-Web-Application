@@ -10,9 +10,7 @@ function strongPasswordRule(field = 'password', label = 'Password') {
     .isLength({ min: 8, max: 128 })
     .withMessage(`${label} must be between 8 and 128 characters`)
     .matches(STRONG_PASSWORD_REGEX)
-    .withMessage(
-      `${label} must include uppercase, lowercase, number, and special character`
-    );
+    .withMessage(`${label} must include uppercase, lowercase, number, and special character`);
 }
 
 const registerValidator = [

@@ -185,7 +185,9 @@ export const BudgetsPage: React.FC = () => {
                       <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                         {b.name}
                       </h3>
-                      <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${badgeClass}`}>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${badgeClass}`}
+                      >
                         {b.status === 'exceeded'
                           ? 'Exceeded'
                           : b.status === 'warning'
@@ -194,7 +196,8 @@ export const BudgetsPage: React.FC = () => {
                       </span>
                     </div>
                     <p className="mt-0.5 text-xs text-slate-500">
-                      Category: {b.category} &bull; Month: {b.month} &bull; Alert at {b.alertThreshold}%
+                      Category: {b.category} &bull; Month: {b.month} &bull; Alert at{' '}
+                      {b.alertThreshold}%
                     </p>
                   </div>
 
@@ -246,7 +249,9 @@ export const BudgetsPage: React.FC = () => {
                     </span>
                     <span
                       className={
-                        b.overAmount > 0 ? 'font-semibold text-rose-600' : 'font-semibold text-emerald-600'
+                        b.overAmount > 0
+                          ? 'font-semibold text-rose-600'
+                          : 'font-semibold text-emerald-600'
                       }
                     >
                       {b.overAmount > 0

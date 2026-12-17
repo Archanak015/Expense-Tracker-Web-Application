@@ -34,7 +34,10 @@ export const CHART_COLORS = [
   '#64748B',
 ];
 
-export const RECURRING_FREQUENCIES: { value: 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly'; label: string }[] = [
+export const RECURRING_FREQUENCIES: {
+  value: 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly';
+  label: string;
+}[] = [
   { value: 'none', label: 'One-time' },
   { value: 'daily', label: 'Daily' },
   { value: 'weekly', label: 'Weekly' },

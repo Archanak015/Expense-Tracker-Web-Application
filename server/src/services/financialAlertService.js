@@ -108,7 +108,10 @@ async function evaluateFinancialAlerts(userId, now = new Date()) {
     ]),
   ]);
 
-  for (const item of [...recurringExpenses.map((e) => ({ ...e, kind: 'expense' })), ...recurringIncome.map((i) => ({ ...i, kind: 'income' }))]) {
+  for (const item of [
+    ...recurringExpenses.map((e) => ({ ...e, kind: 'expense' })),
+    ...recurringIncome.map((i) => ({ ...i, kind: 'income' })),
+  ]) {
     const dueKey = new Date(item.nextRecurringDate).toISOString().slice(0, 10);
     const created = await createDedupedNotification(
       userId,

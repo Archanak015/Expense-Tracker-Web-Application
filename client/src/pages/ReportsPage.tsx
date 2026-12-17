@@ -87,7 +87,8 @@ export const ReportsPage: React.FC = () => {
             Monthly Financial Reports
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Review monthly executive summaries and export archival PDF statements or CSV spreadsheets.
+            Review monthly executive summaries and export archival PDF statements or CSV
+            spreadsheets.
           </p>
         </div>
 
@@ -193,8 +194,8 @@ export const ReportsPage: React.FC = () => {
                               {b.category}
                             </span>
                             <span>
-                              {formatCurrency(b.spent, currency)} / {formatCurrency(b.limit, currency)}{' '}
-                              ({b.percentUsed}%)
+                              {formatCurrency(b.spent, currency)} /{' '}
+                              {formatCurrency(b.limit, currency)} ({b.percentUsed}%)
                             </span>
                           </div>
                         ))}

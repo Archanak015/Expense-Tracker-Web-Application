@@ -15,11 +15,9 @@ function pruneExpiredTokens() {
 
 function generateAccessToken(userId, extraClaims = {}) {
   const jti = crypto.randomUUID();
-  return jwt.sign(
-    { id: userId.toString(), jti, type: 'access', ...extraClaims },
-    env.jwtSecret,
-    { expiresIn: env.jwtExpiresIn }
-  );
+  return jwt.sign({ id: userId.toString(), jti, type: 'access', ...extraClaims }, env.jwtSecret, {
+    expiresIn: env.jwtExpiresIn,
+  });
 }
 
 function generateRefreshToken(userId, sessionId = crypto.randomUUID()) {

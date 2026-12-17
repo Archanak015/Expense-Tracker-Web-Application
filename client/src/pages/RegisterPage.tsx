@@ -153,7 +153,10 @@ export const RegisterPage: React.FC = () => {
 
         <p className="text-center text-sm text-slate-500 dark:text-slate-400">
           Already have an account?{' '}
-          <Link to="/login" className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
+          <Link
+            to="/login"
+            className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+          >
             Sign in
           </Link>
         </p>

@@ -82,7 +82,9 @@ async function getYearlyComparison(userId, yearsCount = 3) {
   if (cached) return cached;
 
   const currentYear = new Date().getUTCFullYear();
-  const years = Array.from({ length: yearsCount }, (_, i) => String(currentYear - (yearsCount - 1 - i)));
+  const years = Array.from({ length: yearsCount }, (_, i) =>
+    String(currentYear - (yearsCount - 1 - i))
+  );
   const startYearDate = new Date(Date.UTC(Number(years[0]), 0, 1));
   const objectUserId = new mongoose.Types.ObjectId(userId);
 
@@ -354,7 +356,9 @@ async function getDashboardSummary(userId, month) {
     totalTarget: Number(totalGoalTarget.toFixed(2)),
     totalSaved: Number(totalGoalSaved.toFixed(2)),
     overallProgress:
-      totalGoalTarget > 0 ? Number(Math.min(100, (totalGoalSaved / totalGoalTarget) * 100).toFixed(1)) : 0,
+      totalGoalTarget > 0
+        ? Number(Math.min(100, (totalGoalSaved / totalGoalTarget) * 100).toFixed(1))
+        : 0,
   };
 
   const insights = generateFinancialInsights({

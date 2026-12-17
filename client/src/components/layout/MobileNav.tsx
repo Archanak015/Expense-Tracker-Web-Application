@@ -14,7 +14,9 @@ export const MobileNav: React.FC = () => {
           to={to}
           className={({ isActive }) =>
             `flex flex-col items-center gap-0.5 rounded-lg px-2 py-1 text-[11px] font-medium ${
-              isActive ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-500 dark:text-slate-400'
+              isActive
+                ? 'text-indigo-600 dark:text-indigo-400'
+                : 'text-slate-500 dark:text-slate-400'
             }`
           }
         >

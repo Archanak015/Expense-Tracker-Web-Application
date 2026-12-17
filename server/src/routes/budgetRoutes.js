@@ -3,10 +3,7 @@ const budgetController = require('../controllers/budgetController');
 const { protect } = require('../middleware/authMiddleware');
 const validate = require('../middleware/validateMiddleware');
 const { idParamValidator } = require('../validators/transactionValidator');
-const {
-  createBudgetValidator,
-  updateBudgetValidator,
-} = require('../validators/budgetValidator');
+const { createBudgetValidator, updateBudgetValidator } = require('../validators/budgetValidator');
 
 const router = express.Router();
 

@@ -1,5 +1,14 @@
 import React, { useState } from 'react';
-import { AlertTriangle, Bell, CalendarClock, CheckCheck, Info, RefreshCw, Target, Trash2 } from 'lucide-react';
+import {
+  AlertTriangle,
+  Bell,
+  CalendarClock,
+  CheckCheck,
+  Info,
+  RefreshCw,
+  Target,
+  Trash2,
+} from 'lucide-react';
 import { useNotifications } from '../../context/NotificationContext';
 import { formatDate } from '../../utils/formatters';
 

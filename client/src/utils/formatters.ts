@@ -40,7 +40,11 @@ export function getCurrentMonthKey(): string {
   return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
-export function exportRowsToCsv(filename: string, headers: string[], rows: (string | number)[][]): void {
+export function exportRowsToCsv(
+  filename: string,
+  headers: string[],
+  rows: (string | number)[][]
+): void {
   const escapeCell = (cell: string | number) => {
     const str = String(cell ?? '');
     if (/[",\n]/.test(str)) {

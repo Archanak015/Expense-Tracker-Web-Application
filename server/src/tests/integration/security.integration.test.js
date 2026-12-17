@@ -258,7 +258,9 @@ describe('Phase 4 Security & Authentication Hardening Tests', () => {
       expect(listRes.body.data.length).toBeGreaterThanOrEqual(1);
 
       const logsRes = await request(app)
-        .get(`/api/admin/security-logs?event=PERMISSION_DENIED&severity=medium&userId=${regular.user._id}`)
+        .get(
+          `/api/admin/security-logs?event=PERMISSION_DENIED&severity=medium&userId=${regular.user._id}`
+        )
         .set('Authorization', `Bearer ${manager.token}`);
       expect(logsRes.status).toBe(200);
       expect(logsRes.body.data.length).toBeGreaterThanOrEqual(1);
@@ -388,7 +390,10 @@ describe('Phase 4 Security & Authentication Hardening Tests', () => {
       expect(() => verifyAccessToken(refTok)).toThrow();
       expect(() => verifyRefreshToken(accTok)).toThrow();
       const wrongTypeAccess = jwt.sign({ id: '1', jti: 'j1', type: 'refresh' }, env.jwtSecret);
-      const wrongTypeRefresh = jwt.sign({ id: '1', jti: 'j2', type: 'access' }, env.jwtRefreshSecret);
+      const wrongTypeRefresh = jwt.sign(
+        { id: '1', jti: 'j2', type: 'access' },
+        env.jwtRefreshSecret
+      );
       expect(() => verifyAccessToken(wrongTypeAccess)).toThrow('Invalid token type');
       expect(() => verifyRefreshToken(wrongTypeRefresh)).toThrow('Invalid refresh token type');
       const alertLog = await logSecurityEvent({
@@ -413,7 +418,11 @@ describe('Phase 4 Security & Authentication Hardening Tests', () => {
 
       // Permission middleware direct check
       const permNext = jest.fn();
-      await requirePermissions('admin:roles')({ user: { _id: new mongoose.Types.ObjectId(), email: 'u@x.com', role: 'user' } }, {}, permNext);
+      await requirePermissions('admin:roles')(
+        { user: { _id: new mongoose.Types.ObjectId(), email: 'u@x.com', role: 'user' } },
+        {},
+        permNext
+      );
       expect(permNext.mock.calls[0][0].statusCode).toBe(403);
 
       expect(mongoose.connection.readyState).toBe(1);

@@ -32,7 +32,9 @@ export const GoalsPage: React.FC = () => {
 
   const [goals, setGoals] = useState<Goal[]>([]);
   const [summary, setSummary] = useState({ totalTarget: 0, totalSaved: 0, completedCount: 0 });
-  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'completed' | 'paused'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'completed' | 'paused'>(
+    'all'
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -128,7 +130,10 @@ export const GoalsPage: React.FC = () => {
     }
     try {
       const res = await goalService.contribute(contributingGoal._id, numeric);
-      pushToast(`Added ${formatCurrency(numeric, currency)} to ${contributingGoal.title}`, 'success');
+      pushToast(
+        `Added ${formatCurrency(numeric, currency)} to ${contributingGoal.title}`,
+        'success'
+      );
       if (res.alerts.length > 0) {
         await refreshNotifications();
       }
@@ -210,7 +215,9 @@ export const GoalsPage: React.FC = () => {
           <p className="text-2xl font-bold text-slate-900 dark:text-white">
             {summary.completedCount} / {goals.length}
           </p>
-          <p className="mt-1 text-xs text-slate-500">Automated alerts trigger at 50%, 75%, and 100%</p>
+          <p className="mt-1 text-xs text-slate-500">
+            Automated alerts trigger at 50%, 75%, and 100%
+          </p>
         </Card>
       </div>
 

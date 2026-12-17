@@ -408,7 +408,11 @@ userSchema.methods.markLogin = function markLogin() {
 };
 
 userSchema.statics.findByEmail = function findByEmail(email, includeSecrets = false) {
-  const query = this.findOne({ email: String(email || '').toLowerCase().trim() });
+  const query = this.findOne({
+    email: String(email || '')
+      .toLowerCase()
+      .trim(),
+  });
   if (includeSecrets) {
     query.select('+password +refreshTokenHash +sessions +failedLoginAttempts +passwordHistory');
   }

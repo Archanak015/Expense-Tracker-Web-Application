@@ -99,7 +99,10 @@ export const ExpensesPage: React.FC = () => {
         paymentMethod: values.paymentMethod,
         date: values.date,
         notes: values.notes,
-        tags: (values.tagsText || '').split(',').map((t) => t.trim()).filter(Boolean),
+        tags: (values.tagsText || '')
+          .split(',')
+          .map((t) => t.trim())
+          .filter(Boolean),
         isRecurring: values.recurringFrequency !== 'none',
         recurringFrequency: values.recurringFrequency,
         nextRecurringDate: values.nextRecurringDate || null,
@@ -421,7 +424,9 @@ export const ExpensesPage: React.FC = () => {
         isOpen={isImportOpen}
         onClose={() => setIsImportOpen(false)}
         title="Import Expenses from CSV"
-        sampleCsv={'Title,Amount,Category,Payment Method,Date,Tags,Recurring,Notes\nCloud Hosting,29,Utilities & Bills,Card,2026-12-05,infra;saas,monthly,Monthly droplet'}
+        sampleCsv={
+          'Title,Amount,Category,Payment Method,Date,Tags,Recurring,Notes\nCloud Hosting,29,Utilities & Bills,Card,2026-12-05,infra;saas,monthly,Monthly droplet'
+        }
         onImport={handleImportCsv}
       />
     </div>

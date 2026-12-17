@@ -255,9 +255,17 @@ describe('Phase 3 MongoDB & Data Layer Tests', () => {
       expect(incIdx.some((i) => i.key.user === 1 && i.key.date === -1)).toBe(true);
       expect(incIdx.some((i) => i.name === 'transaction_text_search')).toBe(true);
       expect(expIdx.some((i) => i.key.user === 1 && i.key.paymentMethod === 1)).toBe(true);
-      expect(budIdx.some((i) => i.unique && i.key.user === 1 && i.key.month === 1 && i.key.category === 1)).toBe(true);
-      expect(catIdx.some((i) => i.unique && i.key.user === 1 && i.key.type === 1 && i.key.name === 1)).toBe(true);
-      expect(notifIdx.some((i) => i.key.user === 1 && i.key.isRead === 1 && i.key.createdAt === -1)).toBe(true);
+      expect(
+        budIdx.some(
+          (i) => i.unique && i.key.user === 1 && i.key.month === 1 && i.key.category === 1
+        )
+      ).toBe(true);
+      expect(
+        catIdx.some((i) => i.unique && i.key.user === 1 && i.key.type === 1 && i.key.name === 1)
+      ).toBe(true);
+      expect(
+        notifIdx.some((i) => i.key.user === 1 && i.key.isRead === 1 && i.key.createdAt === -1)
+      ).toBe(true);
     });
   });
 

@@ -21,7 +21,9 @@ exports.listUsers = asyncHandler(async (req, res) => {
 
   const [users, total] = await Promise.all([
     User.find(filter)
-      .select('name firstName lastName email role isActive isSuspended isEmailVerified lockUntil lastLoginAt createdAt')
+      .select(
+        'name firstName lastName email role isActive isSuspended isEmailVerified lockUntil lastLoginAt createdAt'
+      )
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit)

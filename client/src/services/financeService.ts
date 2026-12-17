@@ -30,23 +30,35 @@ export interface TransactionQueryParams {
 
 export const userService = {
   async getProfile(): Promise<User> {
-    const { data } = await apiClient.get<{ success: boolean; data: { user: User } }>('/users/profile');
+    const { data } = await apiClient.get<{ success: boolean; data: { user: User } }>(
+      '/users/profile'
+    );
     return data.data.user;
   },
   async updateProfile(payload: Partial<User>): Promise<User> {
-    const { data } = await apiClient.put<{ success: boolean; data: { user: User } }>('/users/profile', payload);
+    const { data } = await apiClient.put<{ success: boolean; data: { user: User } }>(
+      '/users/profile',
+      payload
+    );
     return data.data.user;
   },
   async changePassword(payload: { currentPassword: string; newPassword: string }): Promise<string> {
-    const { data } = await apiClient.put<{ success: boolean; message: string }>('/users/change-password', payload);
+    const { data } = await apiClient.put<{ success: boolean; message: string }>(
+      '/users/change-password',
+      payload
+    );
     return data.message;
   },
   async uploadAvatar(file: File): Promise<User> {
     const formData = new FormData();
     formData.append('avatar', file);
-    const { data } = await apiClient.post<{ success: boolean; data: { user: User } }>('/users/avatar', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
+    const { data } = await apiClient.post<{ success: boolean; data: { user: User } }>(
+      '/users/avatar',
+      formData,
+      {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      }
+    );
     return data.data.user;
   },
   async deleteAccount(): Promise<void> {
@@ -64,7 +76,10 @@ export const incomeService = {
     return data.data;
   },
   async update(id: string, payload: Partial<Income>): Promise<Income> {
-    const { data } = await apiClient.put<{ success: boolean; data: Income }>(`/income/${id}`, payload);
+    const { data } = await apiClient.put<{ success: boolean; data: Income }>(
+      `/income/${id}`,
+      payload
+    );
     return data.data;
   },
   async remove(id: string): Promise<void> {
@@ -88,12 +103,25 @@ export const expenseService = {
     const { data } = await apiClient.get<PaginatedResponse<Expense>>('/expenses', { params });
     return data;
   },
-  async create(payload: Omit<Expense, '_id' | 'user' | 'createdAt'>): Promise<{ expense: Expense; alerts: NotificationItem[] }> {
-    const { data } = await apiClient.post<{ success: boolean; data: Expense; alerts: NotificationItem[] }>('/expenses', payload);
+  async create(
+    payload: Omit<Expense, '_id' | 'user' | 'createdAt'>
+  ): Promise<{ expense: Expense; alerts: NotificationItem[] }> {
+    const { data } = await apiClient.post<{
+      success: boolean;
+      data: Expense;
+      alerts: NotificationItem[];
+    }>('/expenses', payload);
     return { expense: data.data, alerts: data.alerts || [] };
   },
-  async update(id: string, payload: Partial<Expense>): Promise<{ expense: Expense; alerts: NotificationItem[] }> {
-    const { data } = await apiClient.put<{ success: boolean; data: Expense; alerts: NotificationItem[] }>(`/expenses/${id}`, payload);
+  async update(
+    id: string,
+    payload: Partial<Expense>
+  ): Promise<{ expense: Expense; alerts: NotificationItem[] }> {
+    const { data } = await apiClient.put<{
+      success: boolean;
+      data: Expense;
+      alerts: NotificationItem[];
+    }>(`/expenses/${id}`, payload);
     return { expense: data.data, alerts: data.alerts || [] };
   },
   async remove(id: string): Promise<void> {
@@ -119,12 +147,21 @@ export const budgetService = {
     });
     return data.data;
   },
-  async create(payload: { name?: string; month: string; category: string; limit: number; alertThreshold?: number }): Promise<Budget> {
+  async create(payload: {
+    name?: string;
+    month: string;
+    category: string;
+    limit: number;
+    alertThreshold?: number;
+  }): Promise<Budget> {
     const { data } = await apiClient.post<{ success: boolean; data: Budget }>('/budgets', payload);
     return data.data;
   },
   async update(id: string, payload: Partial<Budget>): Promise<Budget> {
-    const { data } = await apiClient.put<{ success: boolean; data: Budget }>(`/budgets/${id}`, payload);
+    const { data } = await apiClient.put<{ success: boolean; data: Budget }>(
+      `/budgets/${id}`,
+      payload
+    );
     return data.data;
   },
   async remove(id: string): Promise<void> {
@@ -139,12 +176,26 @@ export const categoryService = {
     });
     return data.data;
   },
-  async create(payload: { name: string; type: 'income' | 'expense'; icon?: string; color?: string }): Promise<Category> {
-    const { data } = await apiClient.post<{ success: boolean; data: Category }>('/categories', payload);
+  async create(payload: {
+    name: string;
+    type: 'income' | 'expense';
+    icon?: string;
+    color?: string;
+  }): Promise<Category> {
+    const { data } = await apiClient.post<{ success: boolean; data: Category }>(
+      '/categories',
+      payload
+    );
     return data.data;
   },
-  async update(id: string, payload: { name?: string; icon?: string; color?: string }): Promise<Category> {
-    const { data } = await apiClient.put<{ success: boolean; data: Category }>(`/categories/${id}`, payload);
+  async update(
+    id: string,
+    payload: { name?: string; icon?: string; color?: string }
+  ): Promise<Category> {
+    const { data } = await apiClient.put<{ success: boolean; data: Category }>(
+      `/categories/${id}`,
+      payload
+    );
     return data.data;
   },
   async remove(id: string): Promise<void> {
@@ -154,7 +205,11 @@ export const categoryService = {
 
 export const notificationService = {
   async list(): Promise<{ unreadCount: number; data: NotificationItem[] }> {
-    const { data } = await apiClient.get<{ success: boolean; unreadCount: number; data: NotificationItem[] }>('/notifications');
+    const { data } = await apiClient.get<{
+      success: boolean;
+      unreadCount: number;
+      data: NotificationItem[];
+    }>('/notifications');
     return { unreadCount: data.unreadCount, data: data.data };
   },
   async checkAlerts(): Promise<{ unreadCount: number; data: NotificationItem[] }> {
@@ -203,7 +258,10 @@ export const goalService = {
     }>('/goals', payload);
     return { goal: data.data, alerts: data.alerts || [] };
   },
-  async update(id: string, payload: Partial<Goal>): Promise<{ goal: Goal; alerts: NotificationItem[] }> {
+  async update(
+    id: string,
+    payload: Partial<Goal>
+  ): Promise<{ goal: Goal; alerts: NotificationItem[] }> {
     const { data } = await apiClient.put<{
       success: boolean;
       data: Goal;
@@ -211,7 +269,10 @@ export const goalService = {
     }>(`/goals/${id}`, payload);
     return { goal: data.data, alerts: data.alerts || [] };
   },
-  async contribute(id: string, amount: number): Promise<{ goal: Goal; alerts: NotificationItem[] }> {
+  async contribute(
+    id: string,
+    amount: number
+  ): Promise<{ goal: Goal; alerts: NotificationItem[] }> {
     const { data } = await apiClient.post<{
       success: boolean;
       data: Goal;
@@ -250,21 +311,30 @@ export const reportService = {
 
 export const analyticsService = {
   async getDashboard(month?: string): Promise<DashboardData> {
-    const { data } = await apiClient.get<{ success: boolean; data: DashboardData }>('/analytics/dashboard', {
-      params: month ? { month } : {},
-    });
+    const { data } = await apiClient.get<{ success: boolean; data: DashboardData }>(
+      '/analytics/dashboard',
+      {
+        params: month ? { month } : {},
+      }
+    );
     return data.data;
   },
   async getMonthly(months = 6): Promise<MonthlyAnalyticsPoint[]> {
-    const { data } = await apiClient.get<{ success: boolean; data: MonthlyAnalyticsPoint[] }>('/analytics/monthly', {
-      params: { months },
-    });
+    const { data } = await apiClient.get<{ success: boolean; data: MonthlyAnalyticsPoint[] }>(
+      '/analytics/monthly',
+      {
+        params: { months },
+      }
+    );
     return data.data;
   },
   async getYearly(years = 3): Promise<YearlyAnalyticsPoint[]> {
-    const { data } = await apiClient.get<{ success: boolean; data: YearlyAnalyticsPoint[] }>('/analytics/yearly', {
-      params: { years },
-    });
+    const { data } = await apiClient.get<{ success: boolean; data: YearlyAnalyticsPoint[] }>(
+      '/analytics/yearly',
+      {
+        params: { years },
+      }
+    );
     return data.data;
   },
   async getCategories(month?: string): Promise<{

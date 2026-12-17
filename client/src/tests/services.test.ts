@@ -22,19 +22,13 @@ describe('API & Service Layer Unit Tests', () => {
   });
 
   it('extracts error messages cleanly via getApiErrorMessage', () => {
-    const axiosErr = new AxiosError(
-      'Request failed',
-      'ERR_BAD_REQUEST',
-      undefined,
-      undefined,
-      {
-        status: 400,
-        statusText: 'Bad Request',
-        headers: {},
-        config: { headers: new AxiosHeaders() },
-        data: { message: 'Validation failed on amount' },
-      }
-    );
+    const axiosErr = new AxiosError('Request failed', 'ERR_BAD_REQUEST', undefined, undefined, {
+      status: 400,
+      statusText: 'Bad Request',
+      headers: {},
+      config: { headers: new AxiosHeaders() },
+      data: { message: 'Validation failed on amount' },
+    });
     expect(getApiErrorMessage(axiosErr)).toBe('Validation failed on amount');
 
     const fieldErr = new AxiosError('Request failed', 'ERR_BAD_REQUEST', undefined, undefined, {
@@ -44,7 +38,9 @@ describe('API & Service Layer Unit Tests', () => {
       config: { headers: new AxiosHeaders() },
       data: {
         message: 'Validation failed',
-        errors: [{ field: 'password', message: 'Include uppercase, lowercase, number, and symbol' }],
+        errors: [
+          { field: 'password', message: 'Include uppercase, lowercase, number, and symbol' },
+        ],
       },
     });
     expect(getApiErrorMessage(fieldErr)).toBe('Include uppercase, lowercase, number, and symbol');
@@ -68,13 +64,19 @@ describe('API & Service Layer Unit Tests', () => {
 
     const resHandlers = (
       apiClient.interceptors.response as unknown as {
-        handlers: { fulfilled: (r: unknown) => unknown; rejected: (e: unknown) => Promise<never> }[];
+        handlers: {
+          fulfilled: (r: unknown) => unknown;
+          rejected: (e: unknown) => Promise<never>;
+        }[];
       }
     ).handlers[0];
     expect(resHandlers.fulfilled({ data: 'ok' })).toEqual({ data: 'ok' });
 
     await expect(
-      resHandlers.rejected({ response: { status: 401 }, config: { url: '/users/profile', headers: {} } })
+      resHandlers.rejected({
+        response: { status: 401 },
+        config: { url: '/users/profile', headers: {} },
+      })
     ).rejects.toBeDefined();
     expect(localStorage.getItem(TOKEN_STORAGE_KEY)).toBeNull();
   });
@@ -151,7 +153,11 @@ describe('API & Service Layer Unit Tests', () => {
 
   it('calls authService endpoints', async () => {
     const postSpy = vi.spyOn(apiClient, 'post').mockResolvedValue({
-      data: { success: true, message: 'ok', data: { token: 't', refreshToken: 'r', user: { _id: '1' }, resetToken: 'r' } },
+      data: {
+        success: true,
+        message: 'ok',
+        data: { token: 't', refreshToken: 'r', user: { _id: '1' }, resetToken: 'r' },
+      },
     });
     const getSpy = vi.spyOn(apiClient, 'get').mockResolvedValue({
       data: { success: true, message: 'ok', data: { user: { _id: '1' } } },
@@ -172,13 +178,23 @@ describe('API & Service Layer Unit Tests', () => {
 
   it('calls user, income, expense, budget, category, notification, and analytics services', async () => {
     const getSpy = vi.spyOn(apiClient, 'get').mockResolvedValue({
-      data: { success: true, message: 'ok', data: { user: { _id: '1' }, series: [], totals: {} }, unreadCount: 0 },
+      data: {
+        success: true,
+        message: 'ok',
+        data: { user: { _id: '1' }, series: [], totals: {} },
+        unreadCount: 0,
+      },
     });
     const postSpy = vi.spyOn(apiClient, 'post').mockResolvedValue({
       data: { success: true, message: 'ok', data: { _id: '1', user: { _id: '1' } }, alerts: [] },
     });
     const putSpy = vi.spyOn(apiClient, 'put').mockResolvedValue({
-      data: { success: true, message: 'Updated', data: { _id: '1', user: { _id: '1' } }, alerts: [] },
+      data: {
+        success: true,
+        message: 'Updated',
+        data: { _id: '1', user: { _id: '1' } },
+        alerts: [],
+      },
     });
     const delSpy = vi.spyOn(apiClient, 'delete').mockResolvedValue({ data: { success: true } });
 
@@ -189,7 +205,12 @@ describe('API & Service Layer Unit Tests', () => {
     await userService.deleteAccount();
 
     await incomeService.list({ search: 's' });
-    await incomeService.create({ title: 'Pay', amount: 100, category: 'Salary', date: '2026-01-01' });
+    await incomeService.create({
+      title: 'Pay',
+      amount: 100,
+      category: 'Salary',
+      date: '2026-01-01',
+    });
     await incomeService.update('1', { amount: 200 });
     await incomeService.remove('1');
 

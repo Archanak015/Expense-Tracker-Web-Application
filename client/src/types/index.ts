@@ -212,7 +212,14 @@ export interface MonthlyReportData {
   goals: Array<
     Pick<
       Goal,
-      '_id' | 'title' | 'category' | 'targetAmount' | 'currentAmount' | 'completionPercentage' | 'status' | 'targetDate'
+      | '_id'
+      | 'title'
+      | 'category'
+      | 'targetAmount'
+      | 'currentAmount'
+      | 'completionPercentage'
+      | 'status'
+      | 'targetDate'
     >
   >;
   transactions: DashboardTransaction[];

@@ -33,15 +33,25 @@ function buildMonthlyPdfReport(report) {
     size: 16,
     gap: 24,
   });
-  pushLine(`Generated for: ${report.userName || 'Account Holder'} | Generated at: ${report.generatedAt.slice(0, 10)}`, {
-    size: 9,
-    gap: 20,
-  });
+  pushLine(
+    `Generated for: ${report.userName || 'Account Holder'} | Generated at: ${report.generatedAt.slice(0, 10)}`,
+    {
+      size: 9,
+      gap: 20,
+    }
+  );
 
   pushLine('1. EXECUTIVE SUMMARY', { bold: true, size: 12, gap: 18 });
-  pushLine(`Total Income: ${formatMoney(report.summary.totalIncome)}   |   Total Expenses: ${formatMoney(report.summary.totalExpenses)}`);
-  pushLine(`Net Cash Flow / Savings: ${formatMoney(report.summary.netSavings)}   |   Savings Rate: ${report.summary.savingsRate}%`);
-  pushLine(`All-Time Balance: ${formatMoney(report.summary.currentBalance)}   |   Transactions Count: ${report.summary.transactionCount}`, { gap: 20 });
+  pushLine(
+    `Total Income: ${formatMoney(report.summary.totalIncome)}   |   Total Expenses: ${formatMoney(report.summary.totalExpenses)}`
+  );
+  pushLine(
+    `Net Cash Flow / Savings: ${formatMoney(report.summary.netSavings)}   |   Savings Rate: ${report.summary.savingsRate}%`
+  );
+  pushLine(
+    `All-Time Balance: ${formatMoney(report.summary.currentBalance)}   |   Transactions Count: ${report.summary.transactionCount}`,
+    { gap: 20 }
+  );
 
   pushLine('2. BUDGET PERFORMANCE', { bold: true, size: 12, gap: 18 });
   if (!report.budgets.length) {
@@ -60,7 +70,9 @@ function buildMonthlyPdfReport(report) {
     pushLine('No expense categories recorded this month.', { gap: 18 });
   } else {
     report.topCategories.slice(0, 8).forEach((c) => {
-      pushLine(`- ${c.category}: ${formatMoney(c.total)} (${c.percentage}% of expenses, ${c.count} items)`);
+      pushLine(
+        `- ${c.category}: ${formatMoney(c.total)} (${c.percentage}% of expenses, ${c.count} items)`
+      );
     });
     pushLine('', { gap: 6 });
   }
@@ -84,7 +96,9 @@ function buildMonthlyPdfReport(report) {
     report.transactions.slice(0, 45).forEach((tx) => {
       const dateStr = new Date(tx.date).toISOString().slice(0, 10);
       const prefix = tx.type === 'income' ? '+' : '-';
-      pushLine(`${dateStr} | ${tx.type.toUpperCase()} | ${tx.category} | ${tx.title} | ${prefix}${formatMoney(tx.amount)}`);
+      pushLine(
+        `${dateStr} | ${tx.type.toUpperCase()} | ${tx.category} | ${tx.title} | ${prefix}${formatMoney(tx.amount)}`
+      );
     });
   }
 
@@ -123,9 +137,7 @@ function buildMonthlyPdfReport(report) {
   const pageIds = [];
   for (const content of pagesContent) {
     const contentLen = Buffer.byteLength(content, 'utf8');
-    const contentObjId = addObject(
-      `<< /Length ${contentLen} >>\nstream\n${content}\nendstream`
-    );
+    const contentObjId = addObject(`<< /Length ${contentLen} >>\nstream\n${content}\nendstream`);
     const pageObjId = addObject(
       `<< /Type /Page /Parent ${pagesObjId} 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 ${fontRegularId} 0 R /F2 ${fontBoldId} 0 R >> >> /Contents ${contentObjId} 0 R >>`
     );
@@ -133,7 +145,8 @@ function buildMonthlyPdfReport(report) {
   }
 
   objects[catalogObjId - 1] = `<< /Type /Catalog /Pages ${pagesObjId} 0 R >>`;
-  objects[pagesObjId - 1] = `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pageIds.length} >>`;
+  objects[pagesObjId - 1] =
+    `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pageIds.length} >>`;
 
   let pdf = '%PDF-1.4\n';
   const offsets = [0];

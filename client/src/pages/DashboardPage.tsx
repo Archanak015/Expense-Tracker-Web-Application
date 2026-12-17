@@ -97,7 +97,10 @@ export const DashboardPage: React.FC = () => {
       {loading ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {[1, 2, 3, 4, 5, 6].map((i) => (
-            <div key={i} className="glass-card h-28 animate-pulse bg-slate-200/60 dark:bg-slate-800/60" />
+            <div
+              key={i}
+              className="glass-card h-28 animate-pulse bg-slate-200/60 dark:bg-slate-800/60"
+            />
           ))}
         </div>
       ) : (
@@ -254,8 +257,8 @@ export const DashboardPage: React.FC = () => {
                               {b.name} ({b.category})
                             </span>
                             <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">
-                              {formatCurrency(b.spent, currency)} / {formatCurrency(b.limit, currency)}{' '}
-                              ({b.percentUsed}%)
+                              {formatCurrency(b.spent, currency)} /{' '}
+                              {formatCurrency(b.limit, currency)} ({b.percentUsed}%)
                             </span>
                           </div>
                           <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">

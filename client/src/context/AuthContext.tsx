@@ -21,7 +21,9 @@ export const AuthContext = createContext<AuthContextValue | undefined>(undefined
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_STORAGE_KEY));
-  const [isLoading, setIsLoading] = useState<boolean>(Boolean(localStorage.getItem(TOKEN_STORAGE_KEY)));
+  const [isLoading, setIsLoading] = useState<boolean>(
+    Boolean(localStorage.getItem(TOKEN_STORAGE_KEY))
+  );
 
   const refreshUser = useCallback(async () => {
     const stored = localStorage.getItem(TOKEN_STORAGE_KEY);

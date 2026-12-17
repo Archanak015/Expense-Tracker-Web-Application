@@ -8,12 +8,7 @@ interface PaginationProps {
   onPageChange: (nextPage: number) => void;
 }
 
-export const Pagination: React.FC<PaginationProps> = ({
-  page,
-  pages,
-  total,
-  onPageChange,
-}) => {
+export const Pagination: React.FC<PaginationProps> = ({ page, pages, total, onPageChange }) => {
   if (pages <= 1) return null;
 
   return (

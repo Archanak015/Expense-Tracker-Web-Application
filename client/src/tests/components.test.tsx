@@ -76,7 +76,9 @@ describe('UI, Table, Chart, ErrorBoundary & Notification Components', () => {
           <ErrorState message="Server down" onRetry={onRetry} />
         </Card>
         <DataTable
-          columns={[{ key: 'name', header: 'Name', render: (r: { id: string; name: string }) => r.name }]}
+          columns={[
+            { key: 'name', header: 'Name', render: (r: { id: string; name: string }) => r.name },
+          ]}
           data={[{ id: '1', name: 'Row A' }]}
           rowKey={(r) => r.id}
           page={1}
@@ -218,7 +220,13 @@ describe('UI, Table, Chart, ErrorBoundary & Notification Components', () => {
       <MemoryRouter>
         <AuthProvider>
           <NotificationProvider>
-            <StatCard title="Total Income" value="$5,000" subtitle="This month" icon={Wallet} tone="emerald" />
+            <StatCard
+              title="Total Income"
+              value="$5,000"
+              subtitle="This month"
+              icon={Wallet}
+              tone="emerald"
+            />
             <EmptyState
               icon={Wallet}
               title="No Records"
@@ -300,9 +308,30 @@ describe('UI, Table, Chart, ErrorBoundary & Notification Components', () => {
     vi.mocked(notificationService.list).mockResolvedValue({
       unreadCount: 3,
       data: [
-        { _id: 'a1', title: 'Recurring Rent', message: 'Due soon', type: 'recurring_due', isRead: false, createdAt: '2026-12-01' },
-        { _id: 'a2', title: 'Goal 50%', message: 'Milestone hit', type: 'goal_milestone', isRead: false, createdAt: '2026-12-01' },
-        { _id: 'a3', title: 'Low Balance', message: 'Low funds', type: 'low_balance', isRead: true, createdAt: '2026-12-01' },
+        {
+          _id: 'a1',
+          title: 'Recurring Rent',
+          message: 'Due soon',
+          type: 'recurring_due',
+          isRead: false,
+          createdAt: '2026-12-01',
+        },
+        {
+          _id: 'a2',
+          title: 'Goal 50%',
+          message: 'Milestone hit',
+          type: 'goal_milestone',
+          isRead: false,
+          createdAt: '2026-12-01',
+        },
+        {
+          _id: 'a3',
+          title: 'Low Balance',
+          message: 'Low funds',
+          type: 'low_balance',
+          isRead: true,
+          createdAt: '2026-12-01',
+        },
       ],
     });
 
@@ -310,7 +339,11 @@ describe('UI, Table, Chart, ErrorBoundary & Notification Components', () => {
       <MemoryRouter>
         <AuthProvider>
           <NotificationProvider>
-            <YearlyComparisonChart data={[{ year: '2025', income: 50000, expenses: 30000, savings: 20000, savingsRate: 40 }]} />
+            <YearlyComparisonChart
+              data={[
+                { year: '2025', income: 50000, expenses: 30000, savings: 20000, savingsRate: 40 },
+              ]}
+            />
             <YearlyComparisonChart data={[]} />
             <CsvImportModal
               isOpen={true}
