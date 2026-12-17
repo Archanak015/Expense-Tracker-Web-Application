@@ -4,7 +4,6 @@ const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
 const { registerUserWithDefaults } = require('../services/databaseService');
 const { logSecurityEvent } = require('../services/securityAuditService');
-const { issueCsrfToken } = require('../middleware/csrfMiddleware');
 const { sendSuccess } = require('../helpers/responseHelper');
 const {
   generateAccessToken,
@@ -15,14 +14,6 @@ const {
   clearAuthCookies,
 } = require('../services/tokenService');
 const { env } = require('../config/env');
-
-exports.getCsrfToken = asyncHandler(async (_req, res) => {
-  const csrfToken = issueCsrfToken(res);
-  return sendSuccess(res, {
-    message: 'CSRF token issued',
-    data: { csrfToken },
-  });
-});
 
 exports.register = asyncHandler(async (req, res) => {
   const { name, firstName, lastName, email, password, currency } = req.body;
@@ -55,7 +46,6 @@ exports.register = asyncHandler(async (req, res) => {
   await user.save({ validateBeforeSave: false });
 
   setAuthCookies(res, token, refreshToken);
-  issueCsrfToken(res);
 
   await logSecurityEvent({
     user: user._id,
@@ -161,7 +151,6 @@ exports.login = asyncHandler(async (req, res) => {
   await user.save({ validateBeforeSave: false });
 
   setAuthCookies(res, token, refreshToken);
-  issueCsrfToken(res);
 
   await logSecurityEvent({
     user: user._id,

@@ -8,7 +8,6 @@ const { env } = require('./config/env');
 const { getDatabaseStats } = require('./config/db');
 const { requestLogger } = require('./middleware/loggerMiddleware');
 const { applySecurityMiddleware } = require('./middleware/securityMiddleware');
-const { csrfProtection } = require('./middleware/csrfMiddleware');
 const { metricsMiddleware, metricsEndpoint } = require('./middleware/metricsMiddleware');
 const { notFoundHandler } = require('./middleware/notFoundMiddleware');
 const { errorHandler } = require('./middleware/errorMiddleware');
@@ -34,7 +33,6 @@ app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use(cookieParser());
 
 applySecurityMiddleware(app);
-app.use('/api', csrfProtection);
 app.use(metricsMiddleware);
 
 app.use('/uploads', express.static(path.resolve(__dirname, '../uploads')));

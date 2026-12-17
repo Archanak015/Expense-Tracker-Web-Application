@@ -25,7 +25,6 @@ const env = {
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   jwtRefreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '30d',
   cookieSecure: process.env.COOKIE_SECURE === 'true' || process.env.NODE_ENV === 'production',
-  csrfEnabled: process.env.CSRF_ENABLED !== 'false',
   encryptionKey:
     process.env.ENCRYPTION_KEY ||
     (process.env.NODE_ENV === 'test' ? 'test-32-byte-encryption-key-hex1' : ''),

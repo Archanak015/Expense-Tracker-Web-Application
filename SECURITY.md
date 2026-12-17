@@ -21,9 +21,9 @@ Acknowledgement SLA: **48 hours** | Remediation target for critical/high issues:
 
 Expense Tracker implements defense-in-depth across client, API gateway, application middleware, and database layers:
 
-- **Client Layer (React + Axios)**: Role-aware route guards (`ProtectedRoute` with `allowedRoles`), automatic `X-CSRF-Token` propagation from `XSRF-TOKEN` cookie, automatic queued access-token refresh on `401`, and complete token/session scrubbing on logout or revocation.
+- **Client Layer (React + Axios)**: Role-aware route guards (`ProtectedRoute` with `allowedRoles`), stateless `Authorization: Bearer <token>` JWT transmission, automatic queued access-token refresh on `401`, and complete token/session scrubbing on logout or revocation.
 - **Edge & Reverse Proxy (NGINX)**: Strict HTTP security headers (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy`), TLS termination readiness, and forwarded client IP headers with `trust proxy`.
-- **API & Auth Middleware (Express)**: Helmet CSP/HSTS, strict CORS origin allowlist, tiered IP rate limiting (`apiLimiter`, `authLimiter`), double-submit CSRF verification, recursive XSS & prototype-pollution stripping (`__proto__`, `constructor`, `prototype`), NoSQL operator sanitization (`express-mongo-sanitize`), `express-validator` schemas, RBAC roles/permissions (`user`, `manager`, `admin`), and non-leaking centralized error redaction.
+- **API & Auth Middleware (Express)**: Helmet CSP/HSTS, strict CORS origin allowlist, tiered IP rate limiting (`apiLimiter`, `authLimiter`), recursive XSS & prototype-pollution stripping (`__proto__`, `constructor`, `prototype`), NoSQL operator sanitization (`express-mongo-sanitize`), `express-validator` schemas, RBAC roles/permissions (`user`, `manager`, `admin`), and non-leaking centralized error redaction.
 - **Database Layer (MongoDB Atlas)**: bcrypt (12 salt rounds), SHA-256 hashed refresh/reset/email verification tokens, bounded multi-device sessions (`<= 5`), password history reuse prevention, failed-login account lockout (`423 Locked`), least-privilege Atlas DB roles, and 180-day TTL security audit logs (`SecurityLog`).
 
 ---

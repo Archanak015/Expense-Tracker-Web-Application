@@ -35,25 +35,10 @@ export function clearStoredTokens() {
   sessionStorage.clear();
 }
 
-export function readCsrfCookie(): string | null {
-  if (typeof document === 'undefined' || !document.cookie) return null;
-  const match = document.cookie
-    .split('; ')
-    .find((entry) => entry.startsWith('XSRF-TOKEN='));
-  return match ? decodeURIComponent(match.split('=')[1]) : null;
-}
-
 apiClient.interceptors.request.use((config) => {
   const token = localStorage.getItem(TOKEN_STORAGE_KEY);
   if (token && config.headers) {
     config.headers.Authorization = `Bearer ${token}`;
-  }
-  const method = (config.method || 'get').toUpperCase();
-  if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && config.headers) {
-    const csrfToken = readCsrfCookie();
-    if (csrfToken) {
-      config.headers['X-CSRF-Token'] = csrfToken;
-    }
   }
   return config;
 });
@@ -131,9 +116,21 @@ apiClient.interceptors.response.use(
   }
 );
 
+interface ApiErrorPayload {
+  message?: string;
+  errors?: Array<{ field?: string; message?: string }>;
+}
+
 export function getApiErrorMessage(err: unknown, fallback = 'Something went wrong'): string {
   if (axios.isAxiosError(err)) {
-    return (err.response?.data as { message?: string } | undefined)?.message || err.message || fallback;
+    const payload = err.response?.data as ApiErrorPayload | undefined;
+    const fieldMessages = payload?.errors
+      ?.map((e) => e.message)
+      .filter((m): m is string => Boolean(m));
+    if (fieldMessages && fieldMessages.length > 0) {
+      return fieldMessages.join(' ');
+    }
+    return payload?.message || err.message || fallback;
   }
   if (err instanceof Error) {
     return err.message;

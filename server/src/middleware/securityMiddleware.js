@@ -47,10 +47,14 @@ const xssSanitizer = (req, _res, next) => {
 };
 
 function createCorsOptions() {
-  const allowedOrigins = env.clientUrl.split(',').map((o) => o.trim());
+  const allowedOrigins = new Set(env.clientUrl.split(',').map((o) => o.trim()).filter(Boolean));
+  if (env.nodeEnv !== 'production') {
+    allowedOrigins.add('http://localhost:5173');
+    allowedOrigins.add('http://127.0.0.1:5173');
+  }
   return {
     origin(origin, callback) {
-      if (!origin || allowedOrigins.includes(origin) || env.nodeEnv === 'test') {
+      if (!origin || allowedOrigins.has(origin) || env.nodeEnv === 'test') {
         callback(null, true);
       } else {
         callback(new Error(`Origin ${origin} not allowed by CORS`));
@@ -58,7 +62,7 @@ function createCorsOptions() {
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token', 'X-XSRF-Token'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
     exposedHeaders: ['RateLimit-Limit', 'RateLimit-Remaining'],
   };
 }
@@ -136,6 +140,7 @@ function applySecurityMiddleware(app) {
 module.exports = {
   applySecurityMiddleware,
   authLimiter,
+  createCorsOptions,
   xssSanitizer,
   stripXss,
   permissionsPolicyHeader,

@@ -5,7 +5,8 @@ const app = require('../../app');
 const User = require('../../models/User');
 const SecurityLog = require('../../models/SecurityLog');
 const { env } = require('../../config/env');
-const { stripXss } = require('../../middleware/securityMiddleware');
+const { stripXss, createCorsOptions } = require('../../middleware/securityMiddleware');
+const { requirePermissions } = require('../../middleware/rbacMiddleware');
 const {
   hasValidImageMagicBytes,
   scanBufferForThreats,
@@ -309,49 +310,48 @@ describe('Phase 4 Security & Authentication Hardening Tests', () => {
         .expect(404);
     });
 
-    it('enforces CSRF tokens, rate limiting, and rejects disguised/malicious file uploads', async () => {
-      const { token } = await registerUser('csrfuser');
+    it('supports stateless JWT Bearer auth without CSRF blocking even with stale cookies, enforces rate limiting, and blocks malicious uploads', async () => {
+      // Simulate leftover auth cookies on /register -> must succeed without CSRF errors
+      const regEmail = `bearer.${Date.now()}@example.com`;
+      const regRes = await request(app)
+        .post('/api/auth/register')
+        .set('Cookie', ['token=stale-jwt-cookie; refreshToken=stale-refresh-cookie'])
+        .send({
+          name: 'Bearer Flow User',
+          email: regEmail,
+          password: 'Password123!',
+          currency: 'USD',
+        });
+      expect(regRes.status).toBe(201);
+      expect(regRes.body.data.token).toBeDefined();
 
-      // Fetch CSRF token cookie
-      const csrfRes = await request(app).get('/api/auth/csrf-token');
-      expect(csrfRes.status).toBe(200);
-      const csrfToken = csrfRes.body.data.csrfToken;
-      const setCookies = csrfRes.headers['set-cookie'];
+      // Login -> Receive JWT -> Access protected endpoint -> Logout
+      const loginRes = await request(app)
+        .post('/api/auth/login')
+        .set('Cookie', ['token=stale-jwt-cookie'])
+        .send({ email: regEmail, password: 'Password123!' });
+      expect(loginRes.status).toBe(200);
+      const token = loginRes.body.data.token;
 
-      // Missing CSRF header fails when cookie-authenticated CSRF enforcement triggers
+      await request(app).get('/api/auth/me').set('Authorization', `Bearer ${token}`).expect(200);
       await request(app)
         .post('/api/categories')
-        .set('x-enforce-csrf', 'true')
         .set('Authorization', `Bearer ${token}`)
-        .set('Cookie', setCookies)
-        .send({ name: 'Test', type: 'expense' })
-        .expect(403);
-
-      // Disallowed origin fails
-      await request(app)
-        .post('/api/categories')
-        .set('x-enforce-csrf', 'true')
-        .set('Origin', 'https://evil.example.com')
-        .set('Authorization', `Bearer ${token}`)
-        .set('Cookie', setCookies)
-        .set('X-CSRF-Token', csrfToken)
-        .send({ name: 'Test', type: 'expense' })
-        .expect(403);
-
-      // Valid CSRF header + allowed origin succeeds
-      await request(app)
-        .post('/api/categories')
-        .set('x-enforce-csrf', 'true')
-        .set('Authorization', `Bearer ${token}`)
-        .set('Cookie', setCookies)
-        .set('X-CSRF-Token', csrfToken)
         .send({ name: 'Security Category', type: 'expense' })
         .expect(201);
+      await request(app)
+        .post('/api/auth/logout')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      await request(app).get('/api/auth/me').set('Authorization', `Bearer ${token}`).expect(401);
+
+      // Re-register fresh user for upload check
+      const { token: freshToken } = await registerUser('uploadcheck');
 
       // Spoofed PNG upload (executable/text content inside .png filename) rejected & deleted
       await request(app)
         .post('/api/users/avatar')
-        .set('Authorization', `Bearer ${token}`)
+        .set('Authorization', `Bearer ${freshToken}`)
         .attach('avatar', Buffer.from('<script>alert(1)</script>'), {
           filename: 'malicious.png',
           contentType: 'image/png',
@@ -397,6 +397,24 @@ describe('Phase 4 Security & Authentication Hardening Tests', () => {
         details: { source: 'unit-check' },
       });
       expect(alertLog.event).toBe('SECURITY_ALERT');
+
+      // CORS origin allowlist check in production mode
+      const origEnv = env.nodeEnv;
+      env.nodeEnv = 'production';
+      const corsOpts = createCorsOptions();
+      corsOpts.origin('https://evil.example.com', (err) => {
+        expect(err).toBeInstanceOf(Error);
+      });
+      corsOpts.origin(undefined, (err, ok) => {
+        expect(err).toBeNull();
+        expect(ok).toBe(true);
+      });
+      env.nodeEnv = origEnv;
+
+      // Permission middleware direct check
+      const permNext = jest.fn();
+      await requirePermissions('admin:roles')({ user: { _id: new mongoose.Types.ObjectId(), email: 'u@x.com', role: 'user' } }, {}, permNext);
+      expect(permNext.mock.calls[0][0].statusCode).toBe(403);
 
       expect(mongoose.connection.readyState).toBe(1);
     });

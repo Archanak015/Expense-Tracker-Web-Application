@@ -115,12 +115,16 @@ export const RegisterPage: React.FC = () => {
           <input
             id="reg-password"
             type="password"
-            placeholder="Minimum 8 characters"
+            placeholder="8+ chars (Aa1!)"
             className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800"
             {...register('password', passwordValidation)}
           />
-          {errors.password && (
+          {errors.password ? (
             <p className="mt-1 text-xs text-rose-600">{errors.password.message}</p>
+          ) : (
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              Must contain 8+ chars, uppercase, lowercase, number, and symbol.
+            </p>
           )}
         </div>
 

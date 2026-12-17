@@ -12,7 +12,6 @@ const {
 
 const router = express.Router();
 
-router.get('/csrf-token', authController.getCsrfToken);
 router.post('/register', authLimiter, registerValidator, validate, authController.register);
 router.post('/login', authLimiter, loginValidator, validate, authController.login);
 router.post('/refresh-token', authLimiter, authController.refreshToken);
