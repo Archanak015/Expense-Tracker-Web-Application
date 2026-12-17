@@ -1,5 +1,6 @@
 const SecurityLog = require('../models/SecurityLog');
 const logger = require('../config/logger');
+const { recordAuthMetric } = require('../middleware/metricsMiddleware');
 
 /**
  * Record structured security telemetry both to application logs and the SecurityLog collection.
@@ -17,8 +18,9 @@ async function logSecurityEvent({
   const userAgent = req ? String(req.headers?.['user-agent'] || '').slice(0, 200) : '';
   const path = req ? req.originalUrl || req.path || '' : '';
 
-  const logMethod = severity === 'high' || severity === 'critical' ? 'warn' : 'info';
-  logger[logMethod](`[SECURITY] ${event}`, {
+  const isFailure = severity === 'high' || severity === 'critical' || event.includes('FAILED');
+  recordAuthMetric(event, isFailure ? 'failure' : 'success');
+  logger.logAudit(`[SECURITY] ${event}`, {
     userId: user ? user.toString() : null,
     actorEmail,
     severity,
