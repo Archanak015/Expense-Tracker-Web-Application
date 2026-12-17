@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
-import { Category, Income } from '../../types';
+import { RECURRING_FREQUENCIES } from '../../constants';
+import { Category, Income, RecurringFrequency } from '../../types';
 import { positiveAmountValidation, requiredDateValidation } from '../../utils/validators';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
@@ -13,6 +14,9 @@ export interface IncomeFormValues {
   source: string;
   date: string;
   notes: string;
+  tagsText: string;
+  recurringFrequency: RecurringFrequency;
+  nextRecurringDate: string;
 }
 
 interface IncomeFormProps {
@@ -44,6 +48,9 @@ export const IncomeForm: React.FC<IncomeFormProps> = ({
         source: initialData.source || '',
         date: initialData.date.slice(0, 10),
         notes: initialData.notes || '',
+        tagsText: (initialData.tags || []).join(', '),
+        recurringFrequency: initialData.recurringFrequency || (initialData.isRecurring ? 'monthly' : 'none'),
+        nextRecurringDate: initialData.nextRecurringDate ? initialData.nextRecurringDate.slice(0, 10) : '',
       });
     } else {
       reset({
@@ -53,6 +60,9 @@ export const IncomeForm: React.FC<IncomeFormProps> = ({
         source: '',
         date: new Date().toISOString().slice(0, 10),
         notes: '',
+        tagsText: '',
+        recurringFrequency: 'none',
+        nextRecurringDate: '',
       });
     }
   }, [initialData, categories, reset]);
@@ -104,6 +114,29 @@ export const IncomeForm: React.FC<IncomeFormProps> = ({
           type="date"
           error={errors.date?.message}
           {...register('date', requiredDateValidation)}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Input
+          id="inc-tags"
+          label="Tags (comma-separated)"
+          placeholder="payroll, primary"
+          {...register('tagsText')}
+        />
+
+        <Select
+          id="inc-recurring"
+          label="Recurring"
+          options={RECURRING_FREQUENCIES}
+          {...register('recurringFrequency')}
+        />
+
+        <Input
+          id="inc-next-date"
+          label="Next Expected Date"
+          type="date"
+          {...register('nextRecurringDate')}
         />
       </div>
 

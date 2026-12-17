@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Download, Edit2, Plus, Search, Trash2, Wallet } from 'lucide-react';
+import { Download, Edit2, Plus, RefreshCw, Search, Trash2, Upload, Wallet } from 'lucide-react';
 import { categoryService, incomeService } from '../services/financeService';
 import { Category, Income } from '../types';
 import { useAuth } from '../hooks/useAuth';
@@ -14,6 +14,7 @@ import { ErrorState } from '../components/ui/ErrorState';
 import { Loader } from '../components/ui/Loader';
 import { DataTable, TableColumn } from '../components/tables/DataTable';
 import { IncomeForm, IncomeFormValues } from '../components/forms/IncomeForm';
+import { CsvImportModal } from '../components/forms/CsvImportModal';
 import { getApiErrorMessage } from '../services/api';
 
 export const IncomePage: React.FC = () => {
@@ -33,10 +34,12 @@ export const IncomePage: React.FC = () => {
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 300);
   const [categoryFilter, setCategoryFilter] = useState('All');
+  const [recurringFilter, setRecurringFilter] = useState('');
   const [monthFilter, setMonthFilter] = useState('');
   const [sort, setSort] = useState<'latest' | 'oldest' | 'highest' | 'lowest'>('latest');
 
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<Income | null>(null);
   const [deletingItem, setDeletingItem] = useState<Income | null>(null);
 
@@ -48,6 +51,7 @@ export const IncomePage: React.FC = () => {
         incomeService.list({
           search: debouncedSearch || undefined,
           category: categoryFilter !== 'All' ? categoryFilter : undefined,
+          isRecurring: recurringFilter || undefined,
           month: monthFilter || undefined,
           sort,
           page,
@@ -67,7 +71,7 @@ export const IncomePage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [debouncedSearch, categoryFilter, monthFilter, sort, page, pushToast]);
+  }, [debouncedSearch, categoryFilter, recurringFilter, monthFilter, sort, page, pushToast]);
 
   useEffect(() => {
     loadData();
@@ -85,17 +89,23 @@ export const IncomePage: React.FC = () => {
 
   const onSubmit = async (values: IncomeFormValues) => {
     try {
+      const payload = {
+        title: values.title,
+        amount: Number(values.amount),
+        category: values.category,
+        source: values.source,
+        date: values.date,
+        notes: values.notes,
+        tags: (values.tagsText || '').split(',').map((t) => t.trim()).filter(Boolean),
+        isRecurring: values.recurringFrequency !== 'none',
+        recurringFrequency: values.recurringFrequency,
+        nextRecurringDate: values.nextRecurringDate || null,
+      };
       if (editingItem) {
-        await incomeService.update(editingItem._id, {
-          ...values,
-          amount: Number(values.amount),
-        });
+        await incomeService.update(editingItem._id, payload);
         pushToast('Income updated successfully', 'success');
       } else {
-        await incomeService.create({
-          ...values,
-          amount: Number(values.amount),
-        });
+        await incomeService.create(payload);
         pushToast('Income added successfully', 'success');
       }
       setIsModalOpen(false);
@@ -125,6 +135,17 @@ export const IncomePage: React.FC = () => {
     );
   };
 
+  const handleImportCsv = async (csvText: string) => {
+    try {
+      const res = await incomeService.importCsv(csvText);
+      pushToast(`Imported ${res.importedCount} income record(s)`, 'success');
+      await loadData();
+    } catch (err) {
+      pushToast(getApiErrorMessage(err, 'Failed to import CSV'), 'error');
+      throw err;
+    }
+  };
+
   const columns: TableColumn<Income>[] = useMemo(
     () => [
       {
@@ -132,8 +153,28 @@ export const IncomePage: React.FC = () => {
         header: 'Title',
         render: (item) => (
           <div>
-            <span className="font-medium text-slate-900 dark:text-white">{item.title}</span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-medium text-slate-900 dark:text-white">{item.title}</span>
+              {item.isRecurring && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                  <RefreshCw className="h-2.5 w-2.5" />
+                  {item.recurringFrequency || 'monthly'}
+                </span>
+              )}
+            </div>
             {item.notes && <p className="text-xs text-slate-500">{item.notes}</p>}
+            {item.tags && item.tags.length > 0 && (
+              <div className="mt-1 flex flex-wrap gap-1">
+                {item.tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                  >
+                    #{tag}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
         ),
       },
@@ -211,6 +252,10 @@ export const IncomePage: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => setIsImportOpen(true)}>
+            <Upload className="h-4 w-4" />
+            Import CSV
+          </Button>
           <Button variant="secondary" onClick={handleExport} disabled={items.length === 0}>
             <Download className="h-4 w-4" />
             Export CSV
@@ -223,7 +268,7 @@ export const IncomePage: React.FC = () => {
       </div>
 
       {/* Filters */}
-      <div className="glass-card grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="glass-card grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5">
         <div className="relative">
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
           <input
@@ -278,6 +323,20 @@ export const IncomePage: React.FC = () => {
           <option value="highest">Highest Amount</option>
           <option value="lowest">Lowest Amount</option>
         </select>
+
+        <select
+          value={recurringFilter}
+          onChange={(e) => {
+            setPage(1);
+            setRecurringFilter(e.target.value);
+          }}
+          aria-label="Filter by recurring schedule"
+          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+        >
+          <option value="">All Schedules</option>
+          <option value="true">Recurring Only</option>
+          <option value="false">One-time Only</option>
+        </select>
       </div>
 
       {error ? (
@@ -328,6 +387,14 @@ export const IncomePage: React.FC = () => {
         confirmLabel="Delete"
         onConfirm={confirmDelete}
         onCancel={() => setDeletingItem(null)}
+      />
+
+      <CsvImportModal
+        isOpen={isImportOpen}
+        onClose={() => setIsImportOpen(false)}
+        title="Import Income from CSV"
+        sampleCsv={'Title,Amount,Category,Source,Date,Tags,Recurring,Notes\nMonthly Salary,5000,Salary,Acme Corp,2026-12-01,payroll;primary,monthly,Direct deposit'}
+        onImport={handleImportCsv}
       />
     </div>
   );

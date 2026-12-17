@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CreditCard, Download, Edit2, Plus, Search, Trash2 } from 'lucide-react';
+import { CreditCard, Download, Edit2, Plus, RefreshCw, Search, Trash2, Upload } from 'lucide-react';
 import { categoryService, expenseService } from '../services/financeService';
 import { Category, Expense } from '../types';
 import { useAuth } from '../hooks/useAuth';
@@ -14,6 +14,7 @@ import { ErrorState } from '../components/ui/ErrorState';
 import { Loader } from '../components/ui/Loader';
 import { DataTable, TableColumn } from '../components/tables/DataTable';
 import { ExpenseForm, ExpenseFormValues } from '../components/forms/ExpenseForm';
+import { CsvImportModal } from '../components/forms/CsvImportModal';
 import { getApiErrorMessage } from '../services/api';
 
 export const ExpensesPage: React.FC = () => {
@@ -33,11 +34,13 @@ export const ExpensesPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 300);
   const [categoryFilter, setCategoryFilter] = useState('All');
+  const [recurringFilter, setRecurringFilter] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [sort, setSort] = useState<'latest' | 'oldest' | 'highest' | 'lowest'>('latest');
 
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<Expense | null>(null);
   const [deletingItem, setDeletingItem] = useState<Expense | null>(null);
 
@@ -49,6 +52,7 @@ export const ExpensesPage: React.FC = () => {
         expenseService.list({
           search: debouncedSearch || undefined,
           category: categoryFilter !== 'All' ? categoryFilter : undefined,
+          isRecurring: recurringFilter || undefined,
           startDate: startDate || undefined,
           endDate: endDate || undefined,
           sort,
@@ -69,7 +73,7 @@ export const ExpensesPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [debouncedSearch, categoryFilter, startDate, endDate, sort, page, pushToast]);
+  }, [debouncedSearch, categoryFilter, recurringFilter, startDate, endDate, sort, page, pushToast]);
 
   useEffect(() => {
     loadData();
@@ -88,18 +92,24 @@ export const ExpensesPage: React.FC = () => {
   const onSubmit = async (values: ExpenseFormValues) => {
     try {
       let alertsCount = 0;
+      const payload = {
+        title: values.title,
+        amount: Number(values.amount),
+        category: values.category,
+        paymentMethod: values.paymentMethod,
+        date: values.date,
+        notes: values.notes,
+        tags: (values.tagsText || '').split(',').map((t) => t.trim()).filter(Boolean),
+        isRecurring: values.recurringFrequency !== 'none',
+        recurringFrequency: values.recurringFrequency,
+        nextRecurringDate: values.nextRecurringDate || null,
+      };
       if (editingItem) {
-        const res = await expenseService.update(editingItem._id, {
-          ...values,
-          amount: Number(values.amount),
-        });
+        const res = await expenseService.update(editingItem._id, payload);
         alertsCount = res.alerts.length;
         pushToast('Expense updated successfully', 'success');
       } else {
-        const res = await expenseService.create({
-          ...values,
-          amount: Number(values.amount),
-        });
+        const res = await expenseService.create(payload);
         alertsCount = res.alerts.length;
         pushToast('Expense added successfully', 'success');
       }
@@ -141,6 +151,18 @@ export const ExpensesPage: React.FC = () => {
     );
   };
 
+  const handleImportCsv = async (csvText: string) => {
+    try {
+      const res = await expenseService.importCsv(csvText);
+      pushToast(`Imported ${res.importedCount} expense record(s)`, 'success');
+      await refreshNotifications();
+      await loadData();
+    } catch (err) {
+      pushToast(getApiErrorMessage(err, 'Failed to import CSV'), 'error');
+      throw err;
+    }
+  };
+
   const columns: TableColumn<Expense>[] = useMemo(
     () => [
       {
@@ -148,8 +170,28 @@ export const ExpensesPage: React.FC = () => {
         header: 'Title',
         render: (item) => (
           <div>
-            <span className="font-medium text-slate-900 dark:text-white">{item.title}</span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-medium text-slate-900 dark:text-white">{item.title}</span>
+              {item.isRecurring && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
+                  <RefreshCw className="h-2.5 w-2.5" />
+                  {item.recurringFrequency || 'monthly'}
+                </span>
+              )}
+            </div>
             {item.notes && <p className="text-xs text-slate-500">{item.notes}</p>}
+            {item.tags && item.tags.length > 0 && (
+              <div className="mt-1 flex flex-wrap gap-1">
+                {item.tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                  >
+                    #{tag}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
         ),
       },
@@ -227,6 +269,10 @@ export const ExpensesPage: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => setIsImportOpen(true)}>
+            <Upload className="h-4 w-4" />
+            Import CSV
+          </Button>
           <Button variant="secondary" onClick={handleExport} disabled={items.length === 0}>
             <Download className="h-4 w-4" />
             Export CSV
@@ -239,7 +285,7 @@ export const ExpensesPage: React.FC = () => {
       </div>
 
       {/* Filters */}
-      <div className="glass-card grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="glass-card grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-6">
         <div className="relative">
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
           <input
@@ -305,6 +351,20 @@ export const ExpensesPage: React.FC = () => {
           <option value="highest">Highest Amount</option>
           <option value="lowest">Lowest Amount</option>
         </select>
+
+        <select
+          value={recurringFilter}
+          onChange={(e) => {
+            setPage(1);
+            setRecurringFilter(e.target.value);
+          }}
+          aria-label="Filter by recurring schedule"
+          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+        >
+          <option value="">All Schedules</option>
+          <option value="true">Recurring Only</option>
+          <option value="false">One-time Only</option>
+        </select>
       </div>
 
       {error ? (
@@ -355,6 +415,14 @@ export const ExpensesPage: React.FC = () => {
         confirmLabel="Delete"
         onConfirm={confirmDelete}
         onCancel={() => setDeletingItem(null)}
+      />
+
+      <CsvImportModal
+        isOpen={isImportOpen}
+        onClose={() => setIsImportOpen(false)}
+        title="Import Expenses from CSV"
+        sampleCsv={'Title,Amount,Category,Payment Method,Date,Tags,Recurring,Notes\nCloud Hosting,29,Utilities & Bills,Card,2026-12-05,infra;saas,monthly,Monthly droplet'}
+        onImport={handleImportCsv}
       />
     </div>
   );

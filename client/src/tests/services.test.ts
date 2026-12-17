@@ -8,8 +8,10 @@ import {
   budgetService,
   categoryService,
   expenseService,
+  goalService,
   incomeService,
   notificationService,
+  reportService,
   userService,
 } from '../services/financeService';
 
@@ -213,12 +215,29 @@ describe('API & Service Layer Unit Tests', () => {
     await categoryService.remove('1');
 
     await notificationService.list();
+    await notificationService.checkAlerts();
     await notificationService.markRead('1');
     await notificationService.markAllRead();
     await notificationService.remove('1');
 
+    await incomeService.importCsv('Title,Amount\nSide,50');
+    await incomeService.exportCsv({ month: '2026-01' });
+    await expenseService.importCsv('Title,Amount\nCoffee,5');
+    await expenseService.exportCsv({ month: '2026-01' });
+
+    await goalService.list('active');
+    await goalService.create({ title: 'Car', targetAmount: 2000, targetDate: '2027-01-01' });
+    await goalService.update('1', { targetAmount: 2500 });
+    await goalService.contribute('1', 250);
+    await goalService.remove('1');
+
+    await reportService.getMonthly('2026-01');
+    await reportService.downloadPdf('2026-01');
+    await reportService.downloadCsv('2026-01');
+
     await analyticsService.getDashboard('2026-01');
     await analyticsService.getMonthly(6);
+    await analyticsService.getYearly(3);
     await analyticsService.getCategories('2026-01');
     await analyticsService.getIncomeVsExpense(6);
 

@@ -34,11 +34,21 @@ export const CHART_COLORS = [
   '#64748B',
 ];
 
+export const RECURRING_FREQUENCIES: { value: 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly'; label: string }[] = [
+  { value: 'none', label: 'One-time' },
+  { value: 'daily', label: 'Daily' },
+  { value: 'weekly', label: 'Weekly' },
+  { value: 'monthly', label: 'Monthly' },
+  { value: 'yearly', label: 'Yearly' },
+];
+
 export const ROUTE_TITLES: Record<string, string> = {
   '/dashboard': 'Dashboard',
   '/income': 'Income Management',
   '/expenses': 'Expense Management',
   '/budgets': 'Budgets & Alerts',
-  '/analytics': 'Analytics & Reports',
+  '/goals': 'Savings Goals',
+  '/analytics': 'Analytics & Insights',
+  '/reports': 'Monthly Reports',
   '/profile': 'Profile & Security',
 };

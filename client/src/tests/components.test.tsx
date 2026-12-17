@@ -18,6 +18,7 @@ import { ErrorBoundary } from '../components/common/ErrorBoundary';
 import { ProtectedRoute } from '../components/common/ProtectedRoute';
 import { ToastContainer } from '../components/common/ToastContainer';
 import { NotificationBell } from '../components/layout/NotificationBell';
+import { CsvImportModal } from '../components/forms/CsvImportModal';
 import {
   BudgetUsageChart,
   CashFlowTrendChart,
@@ -26,6 +27,7 @@ import {
   MonthlyExpensesBarChart,
   MonthlyIncomeBarChart,
   SavingsTrendLineChart,
+  YearlyComparisonChart,
   createTooltipFormatter,
 } from '../components/charts/FinanceCharts';
 import { AuthProvider } from '../context/AuthContext';
@@ -289,5 +291,47 @@ describe('UI, Table, Chart, ErrorBoundary & Notification Components', () => {
     );
 
     await waitFor(() => expect(screen.getByText('403 Denied')).toBeInTheDocument());
+  });
+
+  it('renders YearlyComparisonChart, CsvImportModal, and extended NotificationBell alert types', async () => {
+    const onImport = vi.fn().mockResolvedValue(undefined);
+    const onClose = vi.fn();
+    vi.mocked(notificationService.checkAlerts).mockResolvedValue({ unreadCount: 1, data: [] });
+    vi.mocked(notificationService.list).mockResolvedValue({
+      unreadCount: 3,
+      data: [
+        { _id: 'a1', title: 'Recurring Rent', message: 'Due soon', type: 'recurring_due', isRead: false, createdAt: '2026-12-01' },
+        { _id: 'a2', title: 'Goal 50%', message: 'Milestone hit', type: 'goal_milestone', isRead: false, createdAt: '2026-12-01' },
+        { _id: 'a3', title: 'Low Balance', message: 'Low funds', type: 'low_balance', isRead: true, createdAt: '2026-12-01' },
+      ],
+    });
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <NotificationProvider>
+            <YearlyComparisonChart data={[{ year: '2025', income: 50000, expenses: 30000, savings: 20000, savingsRate: 40 }]} />
+            <YearlyComparisonChart data={[]} />
+            <CsvImportModal
+              isOpen={true}
+              onClose={onClose}
+              title="Import CSV"
+              sampleCsv="Title,Amount\nCoffee,5"
+              onImport={onImport}
+            />
+            <NotificationBell />
+          </NotificationProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /load sample csv/i }));
+    fireEvent.click(screen.getByRole('button', { name: /import csv/i }));
+    await waitFor(() => expect(onImport).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByLabelText('Open notifications'));
+    await waitFor(() => expect(screen.getByRole('button', { name: /scan/i })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: /scan/i }));
+    await waitFor(() => expect(notificationService.checkAlerts).toHaveBeenCalled());
   });
 });

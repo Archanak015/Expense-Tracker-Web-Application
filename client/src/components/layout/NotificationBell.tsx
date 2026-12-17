@@ -1,12 +1,18 @@
 import React, { useState } from 'react';
-import { AlertTriangle, Bell, CheckCheck, Info, Trash2 } from 'lucide-react';
+import { AlertTriangle, Bell, CalendarClock, CheckCheck, Info, RefreshCw, Target, Trash2 } from 'lucide-react';
 import { useNotifications } from '../../context/NotificationContext';
 import { formatDate } from '../../utils/formatters';
 
 export const NotificationBell: React.FC = () => {
   const [open, setOpen] = useState(false);
-  const { notifications, unreadCount, markAsRead, markAllAsRead, deleteNotification } =
-    useNotifications();
+  const {
+    notifications,
+    unreadCount,
+    checkFinancialAlerts,
+    markAsRead,
+    markAllAsRead,
+    deleteNotification,
+  } = useNotifications();
 
   return (
     <div className="relative">
@@ -31,16 +37,27 @@ export const NotificationBell: React.FC = () => {
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
               Notifications ({unreadCount})
             </h3>
-            {unreadCount > 0 && (
+            <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => markAllAsRead()}
-                className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-700 dark:text-indigo-400"
+                onClick={() => checkFinancialAlerts()}
+                title="Scan recurring payments & low balance"
+                className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-indigo-600 dark:text-slate-300"
               >
-                <CheckCheck className="h-3.5 w-3.5" />
-                Mark all read
+                <RefreshCw className="h-3.5 w-3.5" />
+                Scan
               </button>
-            )}
+              {unreadCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => markAllAsRead()}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-700 dark:text-indigo-400"
+                >
+                  <CheckCheck className="h-3.5 w-3.5" />
+                  Mark all read
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="max-h-80 space-y-2 overflow-y-auto">
@@ -60,8 +77,12 @@ export const NotificationBell: React.FC = () => {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-start gap-2">
-                      {item.type.startsWith('budget') ? (
+                      {item.type.startsWith('budget') || item.type === 'low_balance' ? (
                         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+                      ) : item.type === 'recurring_due' ? (
+                        <CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-sky-500" />
+                      ) : item.type === 'goal_milestone' ? (
+                        <Target className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
                       ) : (
                         <Info className="mt-0.5 h-4 w-4 shrink-0 text-indigo-500" />
                       )}

@@ -5,16 +5,21 @@ import {
   CategoryAnalyticsItem,
   DashboardData,
   Expense,
+  Goal,
   Income,
   MonthlyAnalyticsPoint,
+  MonthlyReportData,
   NotificationItem,
   PaginatedResponse,
   User,
+  YearlyAnalyticsPoint,
 } from '../types';
 
 export interface TransactionQueryParams {
   search?: string;
   category?: string;
+  tag?: string;
+  isRecurring?: string;
   month?: string;
   startDate?: string;
   endDate?: string;
@@ -65,6 +70,17 @@ export const incomeService = {
   async remove(id: string): Promise<void> {
     await apiClient.delete(`/income/${id}`);
   },
+  async importCsv(csv: string): Promise<{ importedCount: number; skippedCount: number }> {
+    const { data } = await apiClient.post<{
+      success: boolean;
+      data: { importedCount: number; skippedCount: number };
+    }>('/income/import', { csv });
+    return data.data;
+  },
+  async exportCsv(params: TransactionQueryParams = {}): Promise<Blob> {
+    const response = await apiClient.get('/income/export', { params, responseType: 'blob' });
+    return response.data as Blob;
+  },
 };
 
 export const expenseService = {
@@ -82,6 +98,17 @@ export const expenseService = {
   },
   async remove(id: string): Promise<void> {
     await apiClient.delete(`/expenses/${id}`);
+  },
+  async importCsv(csv: string): Promise<{ importedCount: number; skippedCount: number }> {
+    const { data } = await apiClient.post<{
+      success: boolean;
+      data: { importedCount: number; skippedCount: number };
+    }>('/expenses/import', { csv });
+    return data.data;
+  },
+  async exportCsv(params: TransactionQueryParams = {}): Promise<Blob> {
+    const response = await apiClient.get('/expenses/export', { params, responseType: 'blob' });
+    return response.data as Blob;
   },
 };
 
@@ -130,6 +157,14 @@ export const notificationService = {
     const { data } = await apiClient.get<{ success: boolean; unreadCount: number; data: NotificationItem[] }>('/notifications');
     return { unreadCount: data.unreadCount, data: data.data };
   },
+  async checkAlerts(): Promise<{ unreadCount: number; data: NotificationItem[] }> {
+    const { data } = await apiClient.post<{
+      success: boolean;
+      unreadCount: number;
+      data: NotificationItem[];
+    }>('/notifications/check-alerts');
+    return { unreadCount: data.unreadCount, data: data.data };
+  },
   async markRead(id: string): Promise<void> {
     await apiClient.put(`/notifications/${id}/read`);
   },
@@ -138,6 +173,78 @@ export const notificationService = {
   },
   async remove(id: string): Promise<void> {
     await apiClient.delete(`/notifications/${id}`);
+  },
+};
+
+export const goalService = {
+  async list(status?: string): Promise<{
+    data: Goal[];
+    summary: { totalTarget: number; totalSaved: number; completedCount: number };
+  }> {
+    const { data } = await apiClient.get<{
+      success: boolean;
+      data: Goal[];
+      summary: { totalTarget: number; totalSaved: number; completedCount: number };
+    }>('/goals', { params: status && status !== 'all' ? { status } : {} });
+    return { data: data.data, summary: data.summary };
+  },
+  async create(payload: {
+    title: string;
+    targetAmount: number;
+    currentAmount?: number;
+    targetDate: string;
+    category?: string;
+    notes?: string;
+  }): Promise<{ goal: Goal; alerts: NotificationItem[] }> {
+    const { data } = await apiClient.post<{
+      success: boolean;
+      data: Goal;
+      alerts?: NotificationItem[];
+    }>('/goals', payload);
+    return { goal: data.data, alerts: data.alerts || [] };
+  },
+  async update(id: string, payload: Partial<Goal>): Promise<{ goal: Goal; alerts: NotificationItem[] }> {
+    const { data } = await apiClient.put<{
+      success: boolean;
+      data: Goal;
+      alerts?: NotificationItem[];
+    }>(`/goals/${id}`, payload);
+    return { goal: data.data, alerts: data.alerts || [] };
+  },
+  async contribute(id: string, amount: number): Promise<{ goal: Goal; alerts: NotificationItem[] }> {
+    const { data } = await apiClient.post<{
+      success: boolean;
+      data: Goal;
+      alerts?: NotificationItem[];
+    }>(`/goals/${id}/contribute`, { amount });
+    return { goal: data.data, alerts: data.alerts || [] };
+  },
+  async remove(id: string): Promise<void> {
+    await apiClient.delete(`/goals/${id}`);
+  },
+};
+
+export const reportService = {
+  async getMonthly(month?: string): Promise<MonthlyReportData> {
+    const { data } = await apiClient.get<{ success: boolean; data: MonthlyReportData }>(
+      '/reports/monthly',
+      { params: month ? { month } : {} }
+    );
+    return data.data;
+  },
+  async downloadPdf(month?: string): Promise<Blob> {
+    const response = await apiClient.get('/reports/monthly/pdf', {
+      params: month ? { month } : {},
+      responseType: 'blob',
+    });
+    return response.data as Blob;
+  },
+  async downloadCsv(month?: string): Promise<Blob> {
+    const response = await apiClient.get('/reports/monthly/csv', {
+      params: month ? { month } : {},
+      responseType: 'blob',
+    });
+    return response.data as Blob;
   },
 };
 
@@ -151,6 +258,12 @@ export const analyticsService = {
   async getMonthly(months = 6): Promise<MonthlyAnalyticsPoint[]> {
     const { data } = await apiClient.get<{ success: boolean; data: MonthlyAnalyticsPoint[] }>('/analytics/monthly', {
       params: { months },
+    });
+    return data.data;
+  },
+  async getYearly(years = 3): Promise<YearlyAnalyticsPoint[]> {
+    const { data } = await apiClient.get<{ success: boolean; data: YearlyAnalyticsPoint[] }>('/analytics/yearly', {
+      params: { years },
     });
     return data.data;
   },

@@ -13,7 +13,9 @@ const DashboardPage = lazy(() => import('../pages/DashboardPage'));
 const IncomePage = lazy(() => import('../pages/IncomePage'));
 const ExpensesPage = lazy(() => import('../pages/ExpensesPage'));
 const BudgetsPage = lazy(() => import('../pages/BudgetsPage'));
+const GoalsPage = lazy(() => import('../pages/GoalsPage'));
 const AnalyticsPage = lazy(() => import('../pages/AnalyticsPage'));
+const ReportsPage = lazy(() => import('../pages/ReportsPage'));
 const ProfilePage = lazy(() => import('../pages/ProfilePage'));
 const UnauthorizedPage = lazy(() => import('../pages/UnauthorizedPage'));
 const NotFoundPage = lazy(() => import('../pages/NotFoundPage'));
@@ -66,7 +68,9 @@ export const AppRoutes: React.FC = () => (
         <Route path="/income" element={<IncomePage />} />
         <Route path="/expenses" element={<ExpensesPage />} />
         <Route path="/budgets" element={<BudgetsPage />} />
+        <Route path="/goals" element={<GoalsPage />} />
         <Route path="/analytics" element={<AnalyticsPage />} />
+        <Route path="/reports" element={<ReportsPage />} />
         <Route path="/profile" element={<ProfilePage />} />
       </Route>
 

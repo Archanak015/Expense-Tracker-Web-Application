@@ -14,8 +14,10 @@ import {
   budgetService,
   categoryService,
   expenseService,
+  goalService,
   incomeService,
   notificationService,
+  reportService,
   userService,
 } from '../services/financeService';
 
@@ -60,7 +62,9 @@ describe('Application Routing & Page Workflows', () => {
       import('../pages/IncomePage'),
       import('../pages/ExpensesPage'),
       import('../pages/BudgetsPage'),
+      import('../pages/GoalsPage'),
       import('../pages/AnalyticsPage'),
+      import('../pages/ReportsPage'),
       import('../pages/ProfilePage'),
       import('../pages/UnauthorizedPage'),
       import('../pages/NotFoundPage'),
@@ -197,6 +201,19 @@ describe('Application Routing & Page Workflows', () => {
       recentTransactions: [],
       monthlyTrend: [],
       categories: { expenseCategories: [], incomeCategories: [] },
+      insights: [
+        { level: 'positive', title: 'Strong Savings', detail: 'Great rate' },
+        { level: 'warning', title: 'High Spend', detail: 'Watch food' },
+        { level: 'info', title: 'Top Category', detail: 'Dining' },
+      ],
+      goalsSummary: {
+        totalGoals: 2,
+        activeCount: 1,
+        completedCount: 1,
+        totalTarget: 2000,
+        totalSaved: 1200,
+        overallProgress: 60,
+      },
     });
 
     const { unmount } = renderAt('/register');
@@ -264,6 +281,9 @@ describe('Application Routing & Page Workflows', () => {
           category: 'Salary',
           source: 'Client A',
           date: '2026-12-05T00:00:00.000Z',
+          tags: ['consulting', 'tax'],
+          isRecurring: true,
+          recurringFrequency: 'monthly',
         },
       ],
       total: 15,
@@ -338,6 +358,9 @@ describe('Application Routing & Page Workflows', () => {
           category: 'Food & Dining',
           paymentMethod: 'Card',
           date: '2026-12-06T00:00:00.000Z',
+          tags: ['groceries', 'essential'],
+          isRecurring: true,
+          recurringFrequency: 'weekly',
         },
       ],
       total: 15,
@@ -480,6 +503,9 @@ describe('Application Routing & Page Workflows', () => {
     vi.mocked(analyticsService.getMonthly).mockResolvedValue([
       { month: '2026-12', income: 1500, expenses: 120, savings: 1380 },
     ]);
+    vi.mocked(analyticsService.getYearly).mockResolvedValue([
+      { year: '2026', income: 18000, expenses: 5000, savings: 13000, savingsRate: 72.2 },
+    ]);
     vi.mocked(analyticsService.getCategories).mockResolvedValue({
       expenseCategories: [{ category: 'Food & Dining', total: 120, count: 1, percentage: 100 }],
       incomeCategories: [{ category: 'Salary', total: 1500, count: 1, percentage: 100 }],
@@ -605,6 +631,19 @@ describe('Application Routing & Page Workflows', () => {
       recentTransactions: [],
       monthlyTrend: [],
       categories: { expenseCategories: [], incomeCategories: [] },
+      insights: [
+        { level: 'positive', title: 'Strong Savings', detail: 'Great rate' },
+        { level: 'warning', title: 'High Spend', detail: 'Watch food' },
+        { level: 'info', title: 'Top Category', detail: 'Dining' },
+      ],
+      goalsSummary: {
+        totalGoals: 2,
+        activeCount: 1,
+        completedCount: 1,
+        totalTarget: 2000,
+        totalSaved: 1200,
+        overallProgress: 60,
+      },
     });
     const rDash = renderAt('/login');
     await waitFor(() => expect(screen.getByText(/no transactions recorded yet/i)).toBeInTheDocument());
@@ -646,5 +685,285 @@ describe('Application Routing & Page Workflows', () => {
     const rDashErr = renderAt('/dashboard');
     await waitFor(() => expect(screen.getByText('API timeout')).toBeInTheDocument());
     rDashErr.unmount();
+  });
+
+  it('supports Savings Goals lifecycle on GoalsPage and PDF/CSV statements on ReportsPage', async () => {
+    localStorage.setItem(TOKEN_STORAGE_KEY, 'jwt-123');
+    vi.mocked(goalService.list).mockResolvedValue({
+      data: [
+        {
+          _id: 'g1',
+          user: 'u1',
+          title: 'Emergency Fund',
+          targetAmount: 2000,
+          currentAmount: 500,
+          remainingAmount: 1500,
+          completionPercentage: 25,
+          targetDate: '2027-06-01T00:00:00.000Z',
+          category: 'Reserve',
+          status: 'active',
+          notes: '6 month reserve',
+        },
+      ],
+      summary: { totalTarget: 2000, totalSaved: 500, completedCount: 0 },
+    });
+    vi.mocked(goalService.create).mockResolvedValue({
+      goal: {
+        _id: 'g2',
+        user: 'u1',
+        title: 'Vacation',
+        targetAmount: 1000,
+        currentAmount: 0,
+        remainingAmount: 1000,
+        completionPercentage: 0,
+        targetDate: '2027-08-01T00:00:00.000Z',
+        category: 'Travel',
+        status: 'active',
+      },
+      alerts: [],
+    });
+    vi.mocked(goalService.update).mockResolvedValue({
+      goal: {
+        _id: 'g1',
+        user: 'u1',
+        title: 'Emergency Fund',
+        targetAmount: 2000,
+        currentAmount: 500,
+        remainingAmount: 1500,
+        completionPercentage: 25,
+        targetDate: '2027-06-01T00:00:00.000Z',
+        category: 'Reserve',
+        status: 'active',
+      },
+      alerts: [],
+    });
+    vi.mocked(goalService.contribute).mockResolvedValue({
+      goal: {
+        _id: 'g1',
+        user: 'u1',
+        title: 'Emergency Fund',
+        targetAmount: 2000,
+        currentAmount: 1000,
+        remainingAmount: 1000,
+        completionPercentage: 50,
+        targetDate: '2027-06-01T00:00:00.000Z',
+        category: 'Reserve',
+        status: 'active',
+      },
+      alerts: [
+        {
+          _id: 'n-goal',
+          title: '50% Milestone',
+          message: 'Halfway!',
+          type: 'goal_milestone',
+          isRead: false,
+          createdAt: '2026-12-01',
+        },
+      ],
+    });
+    vi.mocked(goalService.remove).mockResolvedValue();
+
+    const rGoals = renderAt('/goals');
+    await waitFor(() => expect(screen.getByText('Emergency Fund')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole('button', { name: /contribute/i }));
+    fireEvent.click(screen.getByRole('button', { name: /add contribution/i }));
+    await waitFor(() => expect(goalService.contribute).toHaveBeenCalledWith('g1', 100));
+
+    fireEvent.click(screen.getByRole('button', { name: /new goal/i }));
+    fireEvent.change(screen.getByLabelText(/goal title/i), { target: { value: 'Vacation' } });
+    fireEvent.click(screen.getByRole('button', { name: /create goal/i }));
+    await waitFor(() => expect(goalService.create).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByLabelText('Edit Emergency Fund'));
+    fireEvent.click(screen.getByRole('button', { name: /save changes/i }));
+    await waitFor(() => expect(goalService.update).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByLabelText('Delete Emergency Fund'));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(goalService.remove).toHaveBeenCalledWith('g1'));
+
+    vi.mocked(goalService.list).mockResolvedValueOnce({
+      data: [
+        {
+          _id: 'g3',
+          user: 'u1',
+          title: 'Paid Laptop',
+          targetAmount: 1500,
+          currentAmount: 1500,
+          remainingAmount: 0,
+          completionPercentage: 100,
+          targetDate: '2026-12-01T00:00:00.000Z',
+          category: 'Tech',
+          status: 'completed',
+        },
+      ],
+      summary: { totalTarget: 1500, totalSaved: 1500, completedCount: 1 },
+    });
+    fireEvent.change(screen.getByLabelText('Filter goals by status'), { target: { value: 'completed' } });
+    await waitFor(() => expect(screen.getByText('Paid Laptop')).toBeInTheDocument());
+    rGoals.unmount();
+
+    // Empty & Error GoalsPage states
+    vi.mocked(goalService.list).mockResolvedValueOnce({
+      data: [],
+      summary: { totalTarget: 0, totalSaved: 0, completedCount: 0 },
+    });
+    const rGoalsEmpty = renderAt('/goals');
+    await waitFor(() => expect(screen.getByText(/no savings goals yet/i)).toBeInTheDocument());
+    rGoalsEmpty.unmount();
+
+    // ReportsPage tests
+    vi.mocked(reportService.getMonthly).mockResolvedValue({
+      month: '2026-12',
+      generatedAt: '2026-12-17T00:00:00.000Z',
+      userName: 'Alex Rivera',
+      summary: {
+        totalIncome: 5000,
+        totalExpenses: 1500,
+        netSavings: 3500,
+        savingsRate: 70,
+        currentBalance: 12000,
+        transactionCount: 1,
+      },
+      budgets: [
+        {
+          _id: 'b1',
+          name: 'Dining Cap',
+          month: '2026-12',
+          category: 'Food & Dining',
+          limit: 500,
+          alertThreshold: 80,
+          spent: 400,
+          remaining: 100,
+          overAmount: 0,
+          percentUsed: 80,
+          status: 'warning',
+        },
+      ],
+      topCategories: [{ category: 'Food & Dining', total: 1500, count: 1, percentage: 100 }],
+      goals: [
+        {
+          _id: 'g1',
+          title: 'Emergency Fund',
+          category: 'Reserve',
+          targetAmount: 2000,
+          currentAmount: 500,
+          completionPercentage: 25,
+          status: 'active',
+          targetDate: '2027-06-01T00:00:00.000Z',
+        },
+      ],
+      transactions: [
+        {
+          _id: 'tx1',
+          title: 'Monthly Salary',
+          amount: 5000,
+          category: 'Salary',
+          date: '2026-12-01',
+          type: 'income',
+        },
+      ],
+    });
+    vi.mocked(reportService.downloadPdf).mockResolvedValue(new Blob(['%PDF-1.4'], { type: 'application/pdf' }));
+    vi.mocked(reportService.downloadCsv).mockResolvedValue(new Blob(['Date,Type\n'], { type: 'text/csv' }));
+    if (!URL.createObjectURL) {
+      URL.createObjectURL = vi.fn(() => 'blob:mock');
+    }
+    if (!URL.revokeObjectURL) {
+      URL.revokeObjectURL = vi.fn();
+    }
+
+    const rReports = renderAt('/reports');
+    await waitFor(() => expect(screen.getByText('Monthly Salary')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole('button', { name: /download pdf/i }));
+    await waitFor(() => expect(reportService.downloadPdf).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByRole('button', { name: /export csv/i }));
+    await waitFor(() => expect(reportService.downloadCsv).toHaveBeenCalled());
+
+    fireEvent.change(screen.getByLabelText('Report month'), { target: { value: '2026-11' } });
+    await waitFor(() => expect(reportService.getMonthly).toHaveBeenCalledWith('2026-11'));
+    rReports.unmount();
+
+    // CSV import flows on IncomePage and ExpensesPage
+    vi.mocked(incomeService.list).mockResolvedValue({
+      success: true,
+      data: [],
+      total: 0,
+      totalAmount: 0,
+      page: 1,
+      limit: 10,
+      pages: 1,
+    });
+    vi.mocked(incomeService.importCsv).mockResolvedValue({ importedCount: 1, skippedCount: 0 });
+    const rIncImp = renderAt('/income');
+    await waitFor(() => expect(screen.getByRole('button', { name: /import csv/i })).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText('Filter by recurring schedule'), { target: { value: 'true' } });
+    fireEvent.click(screen.getByRole('button', { name: /import csv/i }));
+    fireEvent.click(screen.getByRole('button', { name: /load sample csv/i }));
+    fireEvent.click(screen.getAllByRole('button', { name: /import csv/i }).slice(-1)[0]);
+    await waitFor(() => expect(incomeService.importCsv).toHaveBeenCalled());
+    rIncImp.unmount();
+
+    vi.mocked(expenseService.list).mockResolvedValue({
+      success: true,
+      data: [],
+      total: 0,
+      totalAmount: 0,
+      page: 1,
+      limit: 10,
+      pages: 1,
+    });
+    vi.mocked(expenseService.importCsv).mockResolvedValue({ importedCount: 1, skippedCount: 0 });
+    const rExpImp = renderAt('/expenses');
+    await waitFor(() => expect(screen.getByRole('button', { name: /import csv/i })).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText('Filter by recurring schedule'), { target: { value: 'true' } });
+    fireEvent.click(screen.getByRole('button', { name: /import csv/i }));
+    fireEvent.click(screen.getByRole('button', { name: /load sample csv/i }));
+    fireEvent.click(screen.getAllByRole('button', { name: /import csv/i }).slice(-1)[0]);
+    await waitFor(() => expect(expenseService.importCsv).toHaveBeenCalled());
+    rExpImp.unmount();
+
+    // Empty & Error branches for Goals, Reports & Analytics
+    vi.mocked(goalService.list).mockRejectedValueOnce(new Error('Goal load failed'));
+    const rGoalsErr = renderAt('/goals');
+    await waitFor(() => expect(screen.getByText('Goal load failed')).toBeInTheDocument());
+    rGoalsErr.unmount();
+
+    vi.mocked(reportService.getMonthly).mockResolvedValueOnce({
+      month: '2026-10',
+      generatedAt: '2026-12-17T00:00:00.000Z',
+      userName: 'Alex Rivera',
+      summary: {
+        totalIncome: 0,
+        totalExpenses: 200,
+        netSavings: -200,
+        savingsRate: 0,
+        currentBalance: -200,
+        transactionCount: 0,
+      },
+      budgets: [],
+      topCategories: [],
+      goals: [],
+      transactions: [],
+    });
+    const rRepEmpty = renderAt('/reports');
+    await waitFor(() => expect(screen.getByText(/no transactions recorded/i)).toBeInTheDocument());
+    rRepEmpty.unmount();
+
+    vi.mocked(reportService.getMonthly).mockRejectedValueOnce(new Error('Report load failed'));
+    const rRepErr = renderAt('/reports');
+    await waitFor(() => expect(screen.getByText('Report load failed')).toBeInTheDocument());
+    rRepErr.unmount();
+
+    vi.mocked(analyticsService.getMonthly).mockResolvedValueOnce([]);
+    vi.mocked(analyticsService.getYearly).mockResolvedValueOnce([]);
+    vi.mocked(analyticsService.getCategories).mockResolvedValueOnce({ expenseCategories: [], incomeCategories: [] });
+    vi.mocked(budgetService.list).mockResolvedValueOnce([]);
+    const rAnaEmpty = renderAt('/analytics');
+    await waitFor(() => expect(screen.getByText(/no spending categories recorded/i)).toBeInTheDocument());
+    rAnaEmpty.unmount();
   });
 });

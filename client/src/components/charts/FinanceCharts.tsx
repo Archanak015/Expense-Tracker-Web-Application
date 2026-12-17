@@ -17,7 +17,13 @@ import {
   YAxis,
 } from 'recharts';
 import { CHART_COLORS } from '../../constants';
-import { Budget, CategoryAnalyticsItem, CurrencyCode, MonthlyAnalyticsPoint } from '../../types';
+import {
+  Budget,
+  CategoryAnalyticsItem,
+  CurrencyCode,
+  MonthlyAnalyticsPoint,
+  YearlyAnalyticsPoint,
+} from '../../types';
 import { formatCurrency, formatMonthLabel } from '../../utils/formatters';
 
 export const createTooltipFormatter =
@@ -253,3 +259,36 @@ export const BudgetUsageChart: React.FC<{
   );
 });
 BudgetUsageChart.displayName = 'BudgetUsageChart';
+
+export const YearlyComparisonChart: React.FC<{
+  data: YearlyAnalyticsPoint[];
+  currency?: CurrencyCode;
+}> = React.memo(({ data, currency = 'USD' }) => {
+  const tooltipFormatter = useMemo(() => createTooltipFormatter(currency), [currency]);
+
+  if (!data.length) {
+    return (
+      <div className="flex h-72 items-center justify-center text-sm text-slate-400">
+        No yearly data available yet.
+      </div>
+    );
+  }
+
+  return (
+    <div className="h-72 w-full">
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={data} margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+          <XAxis dataKey="year" tick={{ fontSize: 12 }} />
+          <YAxis tick={{ fontSize: 12 }} />
+          <Tooltip formatter={tooltipFormatter} />
+          <Legend />
+          <Bar dataKey="income" name="Yearly Income" fill="#10B981" radius={[6, 6, 0, 0]} />
+          <Bar dataKey="expenses" name="Yearly Expenses" fill="#EF4444" radius={[6, 6, 0, 0]} />
+          <Bar dataKey="savings" name="Net Savings" fill="#4F46E5" radius={[6, 6, 0, 0]} />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+});
+YearlyComparisonChart.displayName = 'YearlyComparisonChart';

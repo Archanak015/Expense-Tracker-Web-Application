@@ -2,9 +2,11 @@ import React from 'react';
 import {
   BarChart3,
   CreditCard,
+  FileText,
   LayoutDashboard,
   LogOut,
   PiggyBank,
+  Target,
   TrendingUp,
   UserCircle,
   Wallet,
@@ -18,7 +20,9 @@ export const NAV_ITEMS = [
   { to: '/income', label: 'Income', icon: Wallet },
   { to: '/expenses', label: 'Expenses', icon: CreditCard },
   { to: '/budgets', label: 'Budgets', icon: PiggyBank },
+  { to: '/goals', label: 'Goals', icon: Target },
   { to: '/analytics', label: 'Analytics', icon: BarChart3 },
+  { to: '/reports', label: 'Reports', icon: FileText },
   { to: '/profile', label: 'Profile', icon: UserCircle },
 ];
 

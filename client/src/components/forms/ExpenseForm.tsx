@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
-import { PAYMENT_METHODS } from '../../constants';
-import { Category, Expense } from '../../types';
+import { PAYMENT_METHODS, RECURRING_FREQUENCIES } from '../../constants';
+import { Category, Expense, RecurringFrequency } from '../../types';
 import { positiveAmountValidation, requiredDateValidation } from '../../utils/validators';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
@@ -14,6 +14,9 @@ export interface ExpenseFormValues {
   paymentMethod: Expense['paymentMethod'];
   date: string;
   notes: string;
+  tagsText: string;
+  recurringFrequency: RecurringFrequency;
+  nextRecurringDate: string;
 }
 
 interface ExpenseFormProps {
@@ -45,6 +48,9 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
         paymentMethod: initialData.paymentMethod,
         date: initialData.date.slice(0, 10),
         notes: initialData.notes || '',
+        tagsText: (initialData.tags || []).join(', '),
+        recurringFrequency: initialData.recurringFrequency || (initialData.isRecurring ? 'monthly' : 'none'),
+        nextRecurringDate: initialData.nextRecurringDate ? initialData.nextRecurringDate.slice(0, 10) : '',
       });
     } else {
       reset({
@@ -54,6 +60,9 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
         paymentMethod: 'Card',
         date: new Date().toISOString().slice(0, 10),
         notes: '',
+        tagsText: '',
+        recurringFrequency: 'none',
+        nextRecurringDate: '',
       });
     }
   }, [initialData, categories, reset]);
@@ -105,6 +114,29 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
           type="date"
           error={errors.date?.message}
           {...register('date', requiredDateValidation)}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Input
+          id="exp-tags"
+          label="Tags (comma-separated)"
+          placeholder="essential, subscription"
+          {...register('tagsText')}
+        />
+
+        <Select
+          id="exp-recurring"
+          label="Recurring"
+          options={RECURRING_FREQUENCIES}
+          {...register('recurringFrequency')}
+        />
+
+        <Input
+          id="exp-next-date"
+          label="Next Due Date"
+          type="date"
+          {...register('nextRecurringDate')}
         />
       </div>
 

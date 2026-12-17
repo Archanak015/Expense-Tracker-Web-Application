@@ -15,6 +15,7 @@ interface NotificationContextValue {
   unreadCount: number;
   toasts: ToastMessage[];
   refreshNotifications: () => Promise<void>;
+  checkFinancialAlerts: () => Promise<void>;
   markAsRead: (id: string) => Promise<void>;
   markAllAsRead: () => Promise<void>;
   deleteNotification: (id: string) => Promise<void>;
@@ -82,6 +83,21 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     refreshNotifications();
   }, [refreshNotifications]);
 
+  const checkFinancialAlerts = useCallback(async () => {
+    if (!isAuthenticated) return;
+    try {
+      const res = await notificationService.checkAlerts();
+      if (res.data.length > 0) {
+        pushToast(`${res.data.length} new financial alert(s) found`, 'warning');
+      } else {
+        pushToast('No new recurring or low-balance alerts', 'info');
+      }
+      await refreshNotifications();
+    } catch {
+      pushToast('Unable to scan financial alerts', 'error');
+    }
+  }, [isAuthenticated, pushToast, refreshNotifications]);
+
   const markAsRead = async (id: string) => {
     await notificationService.markRead(id);
     setNotifications((prev) => prev.map((n) => (n._id === id ? { ...n, isRead: true } : n)));
@@ -112,6 +128,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         unreadCount,
         toasts,
         refreshNotifications,
+        checkFinancialAlerts,
         markAsRead,
         markAllAsRead,
         deleteNotification,

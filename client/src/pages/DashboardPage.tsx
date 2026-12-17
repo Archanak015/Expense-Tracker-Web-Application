@@ -159,13 +159,42 @@ export const DashboardPage: React.FC = () => {
                 tone="emerald"
               />
               <StatCard
-                title="Savings"
+                title="Savings & Cash Flow"
                 value={formatCurrency(data.summary.savings, currency)}
                 subtitle={`Savings rate: ${data.summary.savingsRate}%`}
                 icon={PiggyBank}
                 tone={data.summary.savings >= 0 ? 'sky' : 'amber'}
               />
             </div>
+
+            {data.insights && data.insights.length > 0 && (
+              <Card
+                title="Financial Insights"
+                subtitle="Automated health signals across savings, top categories, budgets, and goals"
+              >
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+                  {data.insights.map((insight, idx) => (
+                    <div
+                      key={`${insight.title}-${idx}`}
+                      className={`rounded-xl border p-3.5 ${
+                        insight.level === 'positive'
+                          ? 'border-emerald-200 bg-emerald-50/70 dark:border-emerald-900 dark:bg-emerald-950/30'
+                          : insight.level === 'warning'
+                            ? 'border-amber-200 bg-amber-50/70 dark:border-amber-900 dark:bg-amber-950/30'
+                            : 'border-indigo-200 bg-indigo-50/70 dark:border-indigo-900 dark:bg-indigo-950/30'
+                      }`}
+                    >
+                      <p className="text-xs font-semibold text-slate-900 dark:text-white">
+                        {insight.title}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                        {insight.detail}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            )}
 
             <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
               <Card
@@ -302,7 +331,27 @@ export const DashboardPage: React.FC = () => {
               <Card
                 title="Notifications"
                 subtitle={`${data.summary.unreadAlerts} unread alert(s)`}
+                action={
+                  <Link
+                    to="/goals"
+                    className="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+                  >
+                    Goals &rarr;
+                  </Link>
+                }
               >
+                {data.goalsSummary && (
+                  <div className="mb-3 rounded-xl border border-indigo-100 bg-indigo-50/60 p-3 dark:border-indigo-900/50 dark:bg-indigo-950/20">
+                    <div className="flex items-center justify-between text-xs font-semibold text-slate-800 dark:text-slate-200">
+                      <span>Savings Goals ({data.goalsSummary.activeCount} active)</span>
+                      <span>{data.goalsSummary.overallProgress}%</span>
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-slate-500">
+                      Saved {formatCurrency(data.goalsSummary.totalSaved, currency)} of{' '}
+                      {formatCurrency(data.goalsSummary.totalTarget, currency)}
+                    </p>
+                  </div>
+                )}
                 {notifications.length === 0 ? (
                   <div className="flex flex-col items-center py-8 text-center text-sm text-slate-500">
                     <Bell className="mb-2 h-6 w-6 text-slate-400" />
