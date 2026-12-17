@@ -21,7 +21,7 @@ COPY . .
 RUN npm run build
 
 # ---- Stage 3: Serve Static Assets with NGINX ----
-FROM nginx:1.27-alpine AS runner
+FROM nginx:1.31-alpine AS runner
 
 RUN rm -rf /usr/share/nginx/html/*
 
