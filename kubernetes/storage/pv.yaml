@@ -1,0 +1,35 @@
+# Static PersistentVolume templates (Reclaim Policy: Retain) for bare-metal / manual storage classes.
+# Cloud clusters (EKS/GKE/AKS) and Docker Desktop / Minikube bind PVCs automatically via default StorageClass.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: expense-mongodb-pv
+  labels:
+    app: mongodb
+spec:
+  capacity:
+    storage: 10Gi
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: expense-manual
+  hostPath:
+    path: /mnt/data/expense-tracker/mongodb
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: expense-backups-pv
+  labels:
+    app: expense-backups
+spec:
+  capacity:
+    storage: 10Gi
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: expense-manual
+  hostPath:
+    path: /mnt/data/expense-tracker/backups

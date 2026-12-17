@@ -5,3 +5,5 @@ metadata:
   labels:
     app.kubernetes.io/name: expense-tracker
     app.kubernetes.io/part-of: expense-tracker-platform
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: restricted
