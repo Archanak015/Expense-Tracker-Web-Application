@@ -23,17 +23,11 @@ Services started:
 minikube start --cpus=2 --memory=4096
 minikube addons enable ingress metrics-server
 
+cp kubernetes/secrets.example.yaml kubernetes/secrets.yaml
+# Edit kubernetes/secrets.yaml with real secrets before applying
 kubectl apply -f kubernetes/namespace.yaml
-kubectl apply -f kubernetes/configmap.yaml
-cp kubernetes/secret.example.yaml kubernetes/secret.yaml
-# Edit kubernetes/secret.yaml with real secrets before applying
-kubectl apply -f kubernetes/secret.yaml
-kubectl apply -f kubernetes/pvc.yaml
-kubectl apply -f kubernetes/mongodb.yaml
-kubectl apply -f kubernetes/server-deployment.yaml
-kubectl apply -f kubernetes/client-deployment.yaml
-kubectl apply -f kubernetes/ingress.yaml
-kubectl apply -f kubernetes/hpa.yaml
+kubectl apply -f kubernetes/secrets.yaml
+kubectl apply -k kubernetes/
 
 kubectl -n expense-tracker get pods,svc,ingress,hpa
 ```

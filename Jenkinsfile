@@ -105,14 +105,8 @@ pipeline {
             }
             steps {
                 withKubeConfig([credentialsId: 'kubeconfig-prod']) {
-                    sh "kubectl apply -f kubernetes/namespace.yaml"
-                    sh "kubectl apply -f kubernetes/configmap.yaml"
-                    sh "kubectl apply -f kubernetes/pvc.yaml"
-                    sh "kubectl apply -f kubernetes/mongodb.yaml"
-                    sh "kubectl apply -f kubernetes/server-deployment.yaml"
-                    sh "kubectl apply -f kubernetes/client-deployment.yaml"
-                    sh "kubectl apply -f kubernetes/ingress.yaml"
-                    sh "kubectl apply -f kubernetes/hpa.yaml"
+                    sh "kubectl apply -f kubernetes/priorityclass.yaml"
+                    sh "kubectl apply -k kubernetes/"
                     sh "kubectl -n ${KUBE_NAMESPACE} set image deployment/expense-server server=${SERVER_IMAGE}:${IMAGE_TAG}"
                     sh "kubectl -n ${KUBE_NAMESPACE} set image deployment/expense-client client=${CLIENT_IMAGE}:${IMAGE_TAG}"
                     sh "kubectl -n ${KUBE_NAMESPACE} rollout status deployment/expense-server --timeout=120s"
